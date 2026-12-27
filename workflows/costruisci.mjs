@@ -26,7 +26,7 @@ nodo("Valori da cambiare", "set", 3.4, 1, 1, { options: {}, assignments: { assig
 // ---------- chi c'è da guardare
 codice("Che cosa cercare", 2, 1, `const v = ${V}, partito = (n) => $(n).isExecuted;
 if (!/^\\d+$/.test(v.iscrizione)) throw new Error("In «Valori da cambiare» manca il numero dell'iscrizione: lo scrive hubspot/prepara.mjs");
-if (partito("Risposta nella casella")) return $("Risposta nella casella").all().map((x) => daEmail(x.json, v.server_posta)).filter((m) => !m.automatica && m.testo).map((m) => ({ json: { tipo: "risposta", m, corpo: conEmail(m.email) } }));
+if (partito("Risposta nella casella")) return $("Risposta nella casella").all().map((x) => daEmail(x.json, v.server_posta)).filter((m) => !m.automatica).map((m) => ({ json: { tipo: "risposta", m, corpo: conEmail(m.email) } }));
 return [{ json: partito("Lunedì mattina") ? { tipo: "lunedi", corpo: nelPercorso(v.adesso) } : { tipo: "giro", corpo: daCercare(v.adesso) } }];`);
 hubspot("Cerca in HubSpot", 3, 1, "POST", `${HUB}/crm/objects/2026-09/contacts/search`, "$json.corpo", AVANTI);
 codice("Chi c'è", 4, 1, `const v = ${V}, chieste = $("Che cosa cercare").all().map((x) => x.json), trovati = $input.all().map((x) => x.json.results?.map((r) => ({ id: r.id, ...r.properties })));
