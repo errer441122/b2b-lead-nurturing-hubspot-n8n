@@ -1,4 +1,4 @@
-// Un finto HubSpot in memoria, per le prove: accetta solo le chiamate che il progetto usa davvero, con gli stessi rifiuti di quello vero.
+// Un finto HubSpot in memoria, per le prove: accetta solo le chiamate che il progetto usa davvero, con gli stessi rifiuti di quello vero. I contatti non tornano nell'ordine in cui sono arrivati, come in quello vero.
 import http from "node:http";
 import assert from "node:assert/strict";
 
@@ -37,9 +37,9 @@ export function fintoHubspot(porta) {
     }
     if (p === "/crm/objects/2026-09/contacts/search") {
       assert.ok(corpo.limit <= 200 && corpo.filterGroups.length <= 5); const x = H.contatti.filter((c) => corpo.filterGroups.some((g) => g.filters.every((f) => vale(c.properties, f))));
-      return dice(200, { total: x.length, results: x.map((c) => ({ id: c.id, properties: Object.fromEntries(corpo.properties.map((n) => [n, c.properties[n] || null])) })) });
+      return dice(200, { total: x.length, results: x.reverse().map((c) => ({ id: c.id, properties: Object.fromEntries(corpo.properties.map((n) => [n, c.properties[n] || null])) })) });
     }
-    if (p === "/crm/objects/2026-09/contacts/batch/read") return dice(200, { results: corpo.inputs.map((x) => H.contatti.find((c) => c.properties[corpo.idProperty] === x.id)).filter(Boolean) });
+    if (p === "/crm/objects/2026-09/contacts/batch/read") return dice(200, { results: corpo.inputs.map((x) => H.contatti.find((c) => c.properties[corpo.idProperty] === x.id)).filter(Boolean).reverse() });
     if (p === "/crm/objects/2026-09/contacts") return corpo.properties.hs_legal_basis ? dice(201, crea(corpo.properties)) : no(400, "manca la base legale");
     if ((q = p.match(/^\/crm\/objects\/2026-09\/contacts\/(\d+)$/))) {
       const c = H.contatti.find((x) => x.id === q[1]); if (!c) return no(404, "contatto sconosciuto"); if (req.method === "DELETE") { H.contatti = H.contatti.filter((x) => x !== c); return res.writeHead(204).end(); } if (req.method === "GET") return dice(200, { ...c, associations: { tasks: { results: H.attivita.filter((a) => a.di === c.id).map((a) => ({ id: a.id })) } } });
