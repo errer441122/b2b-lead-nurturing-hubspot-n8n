@@ -61,10 +61,12 @@ function citata(testo, frase) {
   return "";
 }
 // i link di uno sconosciuto restano leggibili ma non si aprono con un clic: male.example/a diventa male[.]example/a
-const senzaLink = (s) => String(s ?? "").replace(/\S+/g, (p) => (/:\/\/|www\.|[\p{L}\d-]\.[\p{L}]{2,}(:\d|[\/?#\\]|$)/iu.test(p) && !/^[<("']*[\w.%+-]+@[\w.-]+[>)"'.,;:!?]*$/.test(p) ? p.replaceAll("://", "[:]//").replaceAll(".", "[.]") : p));
+const senzaLink = (s) => String(s ?? "").replace(/\S+/g, (p) => (/:\/\/|www\.|[\p{L}\d-]\.[\p{L}]{2,}(?![\p{L}\d-])/iu.test(p) && !/^[<("']*[\w.%+-]+@[\w.-]+[>)"'.,;:!?]*$/.test(p) ? p.replaceAll("://", "[:]//").replaceAll(".", "[.]") : p));
 // Indirizzi personali: lo stesso dominio non vuol dire la stessa azienda
 const PERSONALI = /^(?:(?:gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|aol|gmx|proton|protonmail|icloud|yandex|zoho)\.[a-z.]{2,6}|(?:me|mac|mail|qq|163|126|naver|btinternet|comcast)\.com|(?:libero|inwind|iol|blu|virgilio|tin|tim|tiscali|alice|fastwebnet|email|pec|legalmail|arubapec|postecert|poste)\.it|pec\.[a-z]+\.it|(?:web|t-online|freenet|arcor)\.de|(?:orange|wanadoo|free|sfr)\.fr|laposte\.net|bluewin\.ch|seznam\.cz|(?:wp|o2|onet|interia)\.pl|telefonica\.net|mail\.ru|pm\.me)$/;
 const dominio = (email) => { const d = String(email || "").toLowerCase().split("@")[1] || ""; return PERSONALI.test(d) ? "" : d; };
+// nel saluto di un'email va solo un nome fatto di lettere: chi compila il modulo potrebbe scriverci qualsiasi cosa
+const nomeProprio = (s) => (/^[\p{L}\p{M}][\p{L}\p{M}' -]{0,39}$/u.test(String(s || "").trim()) ? String(s).trim() : "");
 const chiE = (c) => [[c.firstname, c.lastname].filter(Boolean).join(" ") || c.email, c.company].filter(Boolean).map((x) => senzaLink(x).slice(0, 80)).join(", ");
 
 // ---------- il messaggio libero: l'AI copia le parole, il conto dei mesi lo fanno le regole
@@ -88,7 +90,7 @@ function leggiMessaggio(testo, risposta, oggi) {
   try { j = JSON.parse(String(risposta).replace(/^[^{]*|[^}]*$/g, "")) || {}; } catch { /* AI spenta, o non è JSON */ }
   const parole = citata(testo, j.quando), mesi = parole ? mesiDa(parole, oggi) : null, regola = String(testo || "").match(CHIEDE);
   const frase = citata(testo, j.chiede), intorno = regola && String(testo).slice(0, regola.index).split(/[.!?\n]/).at(-1) + String(testo).slice(regola.index).match(/^[^.!?\n]*[.!?]?/)[0];
-  return { chiede: (frase.split(/\s+/).length > 1 ? frase : intorno || "").trim().slice(0, 160), quando: mesi === null ? undefined : mesi <= 3 ? 0 : mesi <= 12 ? 1 : 2, parole };
+  return { chiede: senzaLink((frase.split(/\s+/).length > 1 ? frase : intorno || "").trim().slice(0, 160)), quando: mesi === null ? undefined : mesi <= 3 ? 0 : mesi <= 12 ? 1 : 2, parole };
 }
 
 // ---------- i punti, sempre con il motivo accanto
@@ -121,7 +123,7 @@ const daGuardare = (c, adesso) => haScritto(c) || (inOrario(adesso) && attesaFin
 // ---------- la decisione. Restituisce { azione, campi da scrivere in HubSpot, email o compito } oppure null se non c'è niente da fare
 function email(c, d, mittente) {
   const en = /^en/i.test(c.hs_language || ""), [oggetto, apre, chiede, ...scelte] = d[en ? "en" : "it"], [ciao, come, stop] = LETTERA[en ? "en" : "it"];
-  return { a: c.email, oggetto, testo: [`${ciao}${c.firstname ? " " + senzaLink(c.firstname).slice(0, 40) : ""},`, "", apre.replace("{link}", LINK[d.id]), "", chiede, "", ...scelte.map((s, i) => `${i + 1}  ${s}`), "", come, "", mittente, "", stop].join("\n") };
+  return { a: c.email, oggetto, testo: [`${ciao} ${nomeProprio(c.firstname)}`.trim() + ",", "", apre.replace("{link}", LINK[d.id]), "", chiede, "", ...scelte.map((s, i) => `${i + 1}  ${s}`), "", come, "", mittente, "", stop].join("\n") };
 }
 function compito(c, v, r, { titolo, perche, parole, urgente, segue }, adesso) {
   const ricevute = DOMANDE.slice(0, DOMANDE.findIndex((d) => d.id === c.percorso) + 1).map((d) => d.nome.toLowerCase());
@@ -178,15 +180,16 @@ function daEmail(m, server) {
 }
 const STOP = /^\W*(?:stop|unsubscribe|cancellat?emi|cancellami|disiscriv\p{L}*|basta|non scriv\p{L}+ più|remove me)(?!\p{L})/iu;
 function rispondi(m, c, adesso) {
-  if (m.automatica || !c || !m.testo) return null;
+  if (m.automatica || !c?.percorso || !m.testo) return null;
   const r = rileggi(c.percorso_risposte), d = DOMANDE.find((x) => x.id === c.percorso), n = m.testo.match(/^\W*([123])(?!\d)[\s.,;:)-]*([^]*)$/);
   // vale come numero solo se non c'è altro, o se ha ricopiato la scelta: «2 persone e 30 sedie» lo legge una persona
   const resto = n && semplice(n[2]).replace(/[.!,]+$/, ""), scelta = d && n && (!resto || /^(?:grazie|thanks|thank you|saluti|cordiali saluti)/.test(resto) || [d.it, d.en].some((l) => semplice(l[2 + +n[1]]) === resto)) ? n[1] - 1 : -1;
+  // STOP vale sempre, anche da un mittente non confermato: meglio perdere un contatto che scrivere a chi ha detto basta
   if (STOP.test(m.testo)) return { azione: "disiscrivi", perche: "ha scritto STOP", email: { a: c.email }, campi: { percorso: "stop", percorso_perche: "Ha chiesto di non ricevere altre email" } };
-  if (scelta >= 0) r[d.id] = scelta;
+  const vale = scelta >= 0 && m.verificato; if (vale) r[d.id] = scelta;
   const v = valuta(c, r), base = { percorso_punti: String(v.punti), percorso_perche: `${v.punti} punti: ${v.perche.join(", ")}`, percorso_risposte: scrivi(r), ...(haScritto(c) ? {} : { percorso_dal: new Date(adesso).toISOString() }) };      // l'attesa riparte da quando risponde
-  const alCommerciale = (perche, urgente) => ({ azione: "commerciale", perche, campi: { ...base, ...passaggio(c), percorso_perche: perche }, compito: compito(c, v, r, { titolo: urgente ? "Da chiamare" : "Ha risposto", perche, parole: scelta >= 0 ? "" : m.testo + (m.verificato ? "" : "\n(non è confermato che l'abbia scritta questa persona: apri l'email nella casella prima di rispondere)"), urgente, segue: c }, adesso) });
-  if (scelta < 0) return alCommerciale("ha risposto con parole sue", CHIEDE.test(m.testo));
+  const alCommerciale = (perche, urgente) => ({ azione: "commerciale", perche, campi: { ...base, ...passaggio(c), percorso_perche: perche }, compito: compito(c, v, r, { titolo: urgente ? "Da chiamare" : "Ha risposto", perche, parole: vale ? "" : m.testo + (m.verificato ? "" : "\n(non è confermato che l'abbia scritta questa persona: apri l'email nella casella prima di rispondere)"), urgente, segue: c }, adesso) });
+  if (!vale) return alCommerciale(m.verificato ? "ha risposto con parole sue" : "ha risposto, ma il mittente non è confermato", CHIEDE.test(m.testo));
   if (d.id === "passo") return scelta < 2 ? alCommerciale(d.scelte[scelta], true) : { azione: "segna", perche: "niente, grazie", campi: { ...base, percorso: "fine", percorso_perche: "Finito: ha risposto «Niente, grazie»" } };
   return v.punti >= SOGLIA && !seguito(c) ? alCommerciale(`${d.nome.toLowerCase()}: ${d.scelte[scelta]}`) : { azione: "segna", perche: d.scelte[scelta], campi: base };
 }
