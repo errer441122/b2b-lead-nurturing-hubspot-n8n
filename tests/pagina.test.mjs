@@ -29,3 +29,8 @@ test("se alla chiave manca un permesso, dice quali servono e non crea niente", a
   const H = fintoHubspot(8097); H.senza = "/communication-preferences";
   await assert.rejects(prepara(cliente("prova", "http://127.0.0.1:8097")), /le manca un permesso.*communication-preferences.*communication_preferences\.read/s); assert.equal(H.campi.size, 0);
 });
+test("i numeri della prova su HubSpot vero sono quelli della simulazione, e il README dice quelli", () => {
+  const conto = JSON.parse(leggi("../hubspot/risultato.json")), m = mondo(undefined, undefined, RISPOSTE_AI); for (let i = 0; i < conto.giorni_lavorativi; i++) m.avanti();
+  assert.deepEqual([conto.moduli_compilati, conto.email_scritte, conto.compiti_creati, conto.prove_riuscite], [m.diario.filter((d) => d.azione === "compila").length, m.diario.filter((d) => d.email?.testo).length, m.diario.filter((d) => d.compito).length, "3 su 3"]);
+  assert.ok(README.includes(`${conto.moduli_compilati} moduli compilati, ${conto.email_scritte} email scritte, ${conto.compiti_creati} attività create`));
+});

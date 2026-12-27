@@ -1,6 +1,6 @@
 # Collegarlo a HubSpot
 
-Basta un account gratuito. **Non è ancora stato provato su un account vero**, solo su un finto HubSpot che rifiuta le stesse cose.
+Basta un account gratuito. Provato su uno vero il 27 dicembre 2026, con contatti inventati e una posta finta ([conteggio](risultato.json)).
 
 1. **Chiave.** In *Development > Keys > Service keys* crea una chiave con questi permessi: `crm.objects.contacts.read` e `.write`, `crm.schemas.contacts.read` e `.write`, `communication_preferences.read` e `.write`, `forms`.
 2. **Campi e modulo.** Lancia `node hubspot/prepara.mjs`. Chiede la chiave senza mostrarla e non la salva. Crea otto campi del contatto e il modulo «Chiedi informazioni», poi scrive il numero dell'iscrizione da copiare in n8n. Rilanciarlo non crea doppioni.
@@ -16,6 +16,8 @@ Basta un account gratuito. **Non è ancora stato provato su un account vero**, s
 | `server_posta` | il nome con cui il vostro server di posta firma la riga `Authentication-Results`. Se è sbagliato, ogni risposta tranne STOP passa a una persona |
 | `indirizzo_ai`, `modello_ai` | dove risponde l'AI. Senza, valgono le regole da sole |
 
+5. **Commerciale.** L'attività va a chi segue già il contatto. Se non lo segue nessuno resta senza nome, e l'elenco di HubSpot, che parte da «assegnate a me», non la mostra: in *Tasks* salva una vista con *Assigned to* vuoto.
+
 ## Provarlo su un account vero, con contatti inventati
 
 ```bash
@@ -27,7 +29,7 @@ Chiede la chiave, compila il modulo per i dodici contatti della pagina e fa pass
 - **Usa un account di prova.** Se nel percorso ci sono persone vere, si ferma prima di toccarle.
 - **I contatti restano in HubSpot** con le loro attività. Se lo rilanci chiede prima di cancellarli.
 - **Gli indirizzi finiscono in `localtest.me`,** che porta al computer di chi lo usa: dietro non c'è la casella di nessuno. Con un dominio che non esiste [HubSpot rifiuta il modulo](https://community.hubspot.com/t/inconsistent-email-validation-using-forms-api/11742).
-- **L'account gratuito ammette 10 campi personalizzati.** Se non c'è posto, il programma dice quali hai già.
+- **Il catalogo di HubSpot promette 10 campi personalizzati agli account gratuiti.** Se non c'è posto, il programma dice quali hai già.
 
 ## Se qualcosa si rompe
 

@@ -15,7 +15,7 @@
 
 [![La pagina: a sinistra che cosa è successo oggi, a destra l'attività che trova il commerciale](assets/pagina.png)](https://errer441122.github.io/b2b-lead-nurturing-hubspot-n8n/?lang=it)
 
-> **Persone e aziende sono inventate.** Il workflow gira dentro n8n vero, con un finto HubSpot e una finta posta. Nessuna azienda lo ha ancora usato.
+> **HubSpot è vero, persone e aziende sono inventate.** Il 27 dicembre 2026 le quattro settimane della pagina sono passate su un account HubSpot gratuito: 13 moduli compilati, 10 email scritte, 6 attività create, tutto come previsto ([conteggio](hubspot/risultato.json)). La posta era finta e nessuna email è partita. Nessuna azienda lo ha ancora usato.
 
 ## Un esempio
 
@@ -31,14 +31,7 @@ Quando vorreste iniziare?
 
 Risponde «1». Il commerciale trova questa attività in HubSpot:
 
-```text
-Ha risposto: Nadia Ferri, Azienda Beta
-
-PERCHÉ ORA
-- quando: entro tre mesi
-- 80 punti: scrive da un indirizzo aziendale +10, ha un ruolo che decide o compra +20,
-  l'azienda è della misura giusta +20, vuole iniziare entro tre mesi +30
-```
+![La scheda di Nadia in HubSpot. L'attività «Ha risposto: Nadia Ferri, Azienda Beta» dice perché ora: vuole iniziare entro tre mesi e ha 80 punti, con il motivo di ognuno. Sotto ci sono la sua risposta e la campagna da cui arriva](hubspot/prova-vera.png)
 
 Intanto si era iscritto anche Paolo, un suo collega. Da quel momento non riceve più email: con la sua azienda parla già il commerciale.
 
@@ -109,18 +102,19 @@ flowchart LR
 - Capisce solo 1, 2, 3 e STOP. Una risposta a parole passa a una persona.
 - Le email partono dalla casella dell'azienda, quindi non vede aperture e clic.
 - Dopo le tre email aspetta 4, 6 e 10 giorni lavorativi, 20 per chi si sta solo informando. Conta le feste italiane, tranne Pasquetta.
-- Legge 200 contatti alla volta e occupa 8 dei 10 campi in più di HubSpot gratuito.
+- Legge 200 contatti alla volta e crea 8 campi in HubSpot: il catalogo ne promette 10 agli account gratuiti.
+- Su HubSpot vero ho provato le quattro settimane. I guasti solo su uno finto, e lì l'AI ripete le risposte già registrate.
 - I dodici contatti fanno quello che ho scritto io: dicono se il programma funziona, non quanto rende.
 
 **Provarlo**
 
 ```bash
-node --test tests/*.test.mjs     # le regole e la pagina, 18 prove
+node --test tests/*.test.mjs     # le regole e la pagina, 20 prove
 docker run --rm --network none -v "${PWD}:/repo:ro" --entrypoint node n8nio/n8n:2.48.7 /repo/tests/n8n.mjs   # dentro n8n vero, 13 prove
 node ai/prova.mjs                # rifà il conto sulle risposte dell'AI
 ```
 
-La prova dentro n8n fa passare quattro settimane, un giorno alla volta, e controlla che contatti, email e attività siano quelli della pagina. Poi rompe HubSpot, la posta e l'AI, uno alla volta.
+La prova dentro n8n usa un finto HubSpot, così la può lanciare chiunque. Fa passare quattro settimane, un giorno alla volta, e controlla che contatti, email e attività siano quelli della pagina. Poi rompe HubSpot, la posta e l'AI, uno alla volta.
 
 Per usarlo: [come collegarlo a HubSpot](hubspot/README.md). Le regole stanno tutte in [`docs/regole.js`](docs/regole.js).
 
