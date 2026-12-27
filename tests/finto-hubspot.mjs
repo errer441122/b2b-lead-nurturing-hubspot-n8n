@@ -19,6 +19,7 @@ export function fintoHubspot(porta) {
     if (p === "/account-info/2026-09/details") return dice(200, { portalId: 1, dataHostingLocation: "eu1" });
     if (p === "/communication-preferences/2026-09/definitions") return dice(200, { results: TIPI });
     if (p === "/crm/properties/2026-09/contacts" && req.method === "POST") { if (H.campi.size >= 10) return no(400, "limite dei campi personalizzati"); assert.ok(corpo.groupName && corpo.label && corpo.fieldType && corpo.name && corpo.type); H.campi.set(corpo.name, corpo); return dice(201, corpo); }
+    if (p === "/crm/properties/2026-09/contacts") return dice(200, { results: [...DI_SERIE.map((name) => ({ name, hubspotDefined: true })), ...H.campi.values()] });
     if ((q = p.match(/^\/crm\/properties\/2026-09\/contacts\/(\w+)$/))) return H.campi.has(q[1]) ? dice(200, H.campi.get(q[1])) : no(404, "campo sconosciuto");
     if (p === "/marketing/v3/forms") {
       if (req.method === "GET") return dice(200, { results: H.moduli });
@@ -51,6 +52,6 @@ export function fintoHubspot(porta) {
       assert.ok(corpo.channel === "EMAIL" && corpo.legalBasis && Number.isInteger(corpo.subscriptionId)); H.consensi[q[1]] = { ...H.consensi[q[1]], [corpo.subscriptionId]: corpo.statusState }; return dice(200, {});
     }
     no(404, "percorso sconosciuto: " + p);
-  }).listen(porta);
+  }).listen(porta).unref();
   return H;
 }

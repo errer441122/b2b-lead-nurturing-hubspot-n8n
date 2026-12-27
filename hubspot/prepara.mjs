@@ -45,7 +45,10 @@ export async function prepara(chiama, nomeIscrizione) {
   if (tipi.length !== 1) throw new Error(`Quale iscrizione uso per le email? Riscrivi il comando aggiungendo uno di questi nomi tra virgolette: ${attive.map((t) => t.name).join(", ")}`);
   for (const [name, label, type, fieldType] of CAMPI_NUOVI) {
     const dove = `/crm/properties/2026-09/contacts/${name}`, esiste = await chiama("GET", dove), formField = name.startsWith("utm_");
-    if (!esiste) { await chiama("POST", "/crm/properties/2026-09/contacts", { groupName: "contactinformation", name, label, type, fieldType, formField, ...(type === "enumeration" ? { options: PERCORSO.map(([value, l], displayOrder) => ({ value, label: l, displayOrder, hidden: false })) } : {}) }); fatti.push(`campo «${label}»`); }
+    if (!esiste) { await chiama("POST", "/crm/properties/2026-09/contacts", { groupName: "contactinformation", name, label, type, fieldType, formField, ...(type === "enumeration" ? { options: PERCORSO.map(([value, l], displayOrder) => ({ value, label: l, displayOrder, hidden: false })) } : {}) }).catch(async (e) => {
+      const tuoi = ((await chiama("GET", "/crm/properties/2026-09/contacts"))?.results || []).filter((p) => !p.hubspotDefined).map((p) => p.name);
+      throw new Error(`${e.message}\nHubSpot non ha creato il campo «${label}». L'account gratuito ammette 10 campi personalizzati e i tuoi sono già ${tuoi.length}: ${tuoi.join(", ")}.\nCancella da Settings > Properties quelli che non usi più, poi rilancia.`);
+    }); fatti.push(`campo «${label}»`); }
     else if (formField && !esiste.formField) { await chiama("PATCH", dove, { formField }); fatti.push(`campo «${label}» reso disponibile nei moduli`); }
     else if (name === "percorso" && PERCORSO.some(([v]) => !esiste.options?.some((o) => o.value === v))) throw new Error("In HubSpot c'è già un campo «percorso» usato per altro: rinominalo lì, poi riprova.");
   }
