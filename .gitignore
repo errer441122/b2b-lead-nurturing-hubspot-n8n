@@ -1,0 +1,4 @@
+# Dati veri di clienti e chiavi: mai nel repository
+.env
+.env.*
+*.csv

@@ -1,0 +1,92 @@
+// node --test tests/regole.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const carica = createRequire(import.meta.url), R = carica("../docs/regole.js"), { mondo } = carica("../docs/simula.js");
+
+const LUNEDI = "2026-12-14T10:00:00+01:00", SI = { consenso: "SUBSCRIBED", mittente: "Laura" };
+const base = { id: "1", email: "nadia@beta.example.com", firstname: "Nadia", company: "Azienda Beta", jobtitle: "Responsabile acquisti", numemployees: "100-500", num_conversion_events: "1", recent_conversion_event_name: `Guida: ${R.MODULO}`, recent_conversion_date: "2026-12-14T08:50:00Z", message: "" };
+const c = (altro) => ({ ...base, ...altro });
+const nelPercorso = (altro) => c({ percorso: "quando", percorso_dal: "2026-12-07T09:00:00Z", recent_conversion_date: "2026-12-07T08:50:00Z", ...altro });
+const risposta = (testo, altro) => ({ email: base.email, testo, verificato: true, automatica: false, ...altro });
+
+test("né il profilo né l'interesse bastano da soli per passare al commerciale", () => {
+  const chi = R.valuta(c(), {}), cosa = R.valuta({ num_conversion_events: "3" }, { quando: 0, decide: 0 });
+  assert.deepEqual([chi.punti, cosa.punti], [50, 55]); assert.ok(chi.punti < R.SOGLIA && cosa.punti < R.SOGLIA);
+  assert.equal(R.valuta(c({ jobtitle: "Assistente del direttore" }), {}).punti, 30, "chi assiste chi decide non decide");
+  assert.equal(R.valuta(c({ email: "nadia@gmail.com" }), {}).punti, 40);
+});
+test("un contatto nuovo che non è pronto riceve subito la prima domanda, con STOP e senza link sconosciuti", () => {
+  const d = R.decidi(c({ firstname: "male.example/x" }), SI, LUNEDI);
+  assert.deepEqual([d.azione, d.campi.percorso, d.campi.percorso_punti, d.email.a], ["email", "quando", "50", base.email]);
+  assert.match(d.email.testo, /1 {2}Entro tre mesi\n2 .*\n3 /); assert.match(d.email.testo, /Rispondete STOP/); assert.match(d.email.testo, /male\[\.\]example/);
+  assert.equal(R.decidi(c({ hs_language: "en-gb" }), SI, LUNEDI).email.oggetto, "When would you like to start?");
+});
+test("chi chiede un prezzo o un appuntamento va subito a una persona, anche senza punti e senza permesso per le email", () => {
+  const d = R.decidi(c({ email: "x@gmail.com", jobtitle: "", numemployees: "", message: "Salve. Mi mandate un preventivo per 40 sedie? Grazie" }), { consenso: "NOT_SPECIFIED" }, LUNEDI);
+  assert.equal(d.azione, "commerciale"); assert.equal(d.perche, "chiede: «Mi mandate un preventivo per 40 sedie?»"); assert.equal(d.compito.urgente, true); assert.equal(d.compito.entro, "2026-12-15");
+  assert.deepEqual([d.campi.lifecyclestage, d.campi.hs_lead_status], ["marketingqualifiedlead", "NEW"]);
+});
+test("quello che ha già scritto non si chiede di nuovo, e l'AI deve averlo copiato parola per parola", () => {
+  const ai = '{"chiede":"","quando":"entro giugno"}', quando = (message) => R.decidi(c({ message, numemployees: "" }), { ...SI, ai }, LUNEDI);
+  assert.equal(quando("Vorremmo partire entro giugno").campi.percorso, "decide", "salta la prima domanda"); assert.equal(quando("Vorremmo partire presto").campi.percorso, "quando", "parole inventate: si chiede");
+  const presto = R.decidi(c({ message: "Partiamo entro gennaio" }), { ...SI, ai: '{"quando":"entro gennaio"}' }, LUNEDI);
+  assert.equal(presto.azione, "commerciale"); assert.equal(presto.campi.percorso_punti, "80"); assert.match(presto.compito.testo, /Quando: entro tre mesi/);
+});
+test("i mesi li contano le regole", () => {
+  const m = (f) => R.mesiDa(f, "2026-12-14");
+  assert.deepEqual([m("entro marzo"), m("a dicembre"), m("in June 2028"), m("tra due mesi"), m("entro 2 settimane"), m("entro un anno"), m("il prima possibile"), m("dopo l'estate"), m("nel primo trimestre"), m("nel 2028"), m("a marzo 2024"), m("con calma")], [3, 0, 18, 2, 0.5, 12, 0, 6, 1, 13, null, null]);
+});
+test("non riceve email chi non ha dato il permesso, ha detto basta, ha un indirizzo che non riceve o non è un possibile cliente", () => {
+  for (const [altro, extra, motivo] of [[{}, { consenso: "NOT_SPECIFIED" }, /permesso/], [{}, { consenso: "UNSUBSCRIBED" }, /non vuole/], [{ hs_email_optout: "true" }, SI, /non vuole/], [{ hs_email_bounce: "1" }, SI, /non riceve/], [{ email: "s@gmail.com", jobtitle: "Studentessa", numemployees: "" }, SI, /né l'indirizzo/]]) {
+    const d = R.decidi(c(altro), extra, LUNEDI); assert.equal(d.azione, "segna"); assert.equal(d.campi.percorso, "stop"); assert.match(d.perche, motivo);
+  }
+});
+test("se il commerciale segue già la persona o un collega, le email si fermano e lui viene avvisato", () => {
+  const collega = { id: "9", firstname: "Ugo", company: "Azienda Beta", hubspot_owner_id: "77" };
+  const nuovo = R.decidi(c(), { ...SI, colleghi: [collega] }, LUNEDI); assert.equal(nuovo.azione, "commerciale"); assert.equal(nuovo.compito.proprietario, "77"); assert.match(nuovo.perche, /Ugo, Azienda Beta/);
+  assert.equal(R.decidi(nelPercorso(), { ...SI, colleghi: [collega] }, LUNEDI).campi.percorso, "stop"); assert.equal(R.decidi(nelPercorso({ hubspot_owner_id: "5" }), SI, LUNEDI).campi.percorso, "vendite");
+  assert.equal(R.decidi(nelPercorso(), { ...SI, colleghi: [{ id: "9", percorso: "vendite", hs_lead_status: "BAD_TIMING" }] }, LUNEDI).azione, "email", "se il commerciale ha chiuso, il percorso continua");
+  assert.equal(R.decidi(nelPercorso(), { ...SI, colleghi: [{ ...base, hubspot_owner_id: "5" }] }, LUNEDI).azione, "email", "non è collega di sé stesso");
+});
+test("fra un'email e l'altra passano giorni lavorativi, in orario d'ufficio, e la quarta non esiste", () => {
+  assert.equal(R.lavorativi("2026-12-07", "2026-12-14"), 4, "l'8 dicembre è festa");
+  const prova = (altro, quando = LUNEDI) => R.decidi(nelPercorso(altro), SI, quando);
+  assert.equal(prova().campi.percorso, "decide"); assert.equal(prova({}, "2026-12-11T10:00:00+01:00"), null, "troppo presto"); assert.equal(prova({}, "2026-12-14T18:30:00+01:00"), null, "ufficio chiuso"); assert.equal(prova({}, "2026-12-25T10:00:00+01:00"), null, "Natale");
+  assert.equal(prova({ percorso_risposte: "Quando: per ora si informa" }), null, "chi si informa soltanto aspetta di più"); assert.equal(prova({ percorso_risposte: "Quando: per ora si informa" }, "2027-01-11T10:00:00+01:00").campi.percorso, "decide");
+  assert.equal(prova({ percorso: "passo", percorso_dal: "2026-11-27T09:00:00Z", recent_conversion_date: "2026-11-10T09:00:00Z" }).campi.percorso, "fine"); assert.equal(prova({ percorso: "fine" }), null); assert.equal(prova({ percorso: "stop" }), null);
+});
+test("lo stesso modulo non si lavora due volte; chi torna guadagna punti, non altre email", () => {
+  const primo = R.decidi(c(), SI, LUNEDI), dopo = { ...c(), ...primo.campi }; assert.equal(R.decidi(dopo, SI, "2026-12-14T10:15:00+01:00"), null);
+  const torna = { ...dopo, recent_conversion_date: "2026-12-15T08:00:00Z", num_conversion_events: "2" }, d = R.decidi(torna, SI, "2026-12-15T10:00:00+01:00"); assert.equal(d.azione, "commerciale"); assert.equal(d.campi.percorso_punti, "60");
+  const debole = R.decidi({ ...torna, jobtitle: "" }, SI, "2026-12-15T10:00:00+01:00"); assert.deepEqual([debole.azione, debole.campi.percorso, debole.email], ["segna", "quando", undefined]);
+  assert.equal(R.decidi({ ...torna, recent_conversion_event_name: "Newsletter" }, SI, "2026-12-15T10:00:00+01:00"), null, "un altro modulo non conta");
+});
+test("la prima fonte non si riscrive, e non si torna mai indietro di fase", () => {
+  const d = R.decidi(c({ utm_source: "google", utm_campaign: "marchio", percorso_fonte: "webinar / novembre", lifecyclestage: "opportunity", hs_lead_status: "CONNECTED" }), SI, LUNEDI);
+  assert.ok(!("percorso_fonte" in d.campi) && !("lifecyclestage" in d.campi) && !("hs_lead_status" in d.campi)); assert.match(d.compito.testo, /Arriva da: webinar \/ novembre/);
+  assert.equal(R.decidi(c({ utm_source: "google", utm_campaign: "marchio" }), SI, LUNEDI).campi.percorso_fonte, "google / marchio");
+});
+test("le risposte: un numero aggiorna i punti, parole o richieste vanno a una persona, STOP ferma tutto", () => {
+  const r = (testo, altro, m) => R.rispondi(risposta(testo, m), nelPercorso(altro), LUNEDI);
+  const uno = r("1"); assert.deepEqual([uno.azione, uno.campi.percorso_risposte, uno.campi.percorso_punti], ["commerciale", "Quando: entro tre mesi", "80"]);
+  assert.equal(r("1", { numemployees: "", jobtitle: "" }).azione, "segna", "40 punti: si continua"); assert.equal(r("2. Più avanti, entro un anno").campi.percorso_punti, "55"); assert.equal(r("3, grazie").perche, "per ora si informa");
+  const parole = r("2 persone e 30 sedie, vedi male.example/x"); assert.equal(parole.azione, "commerciale"); assert.match(parole.compito.testo, /> 2 persone e 30 sedie, vedi male\[\.\]example\/x/); assert.ok(!/non è confermato/.test(parole.compito.testo)); assert.match(r("chiamatemi", {}, { verificato: false }).compito.testo, /non è confermato/);
+  for (const x of ["STOP", "stop grazie", "Basta!", "unsubscribe", "Non scrivetemi più"]) assert.equal(r(x).azione, "disiscrivi", x); assert.equal(r("Stoppiamo tutto fino a maggio").azione, "commerciale");
+  assert.equal(r("2", { percorso: "passo" }).perche, "vuole un'idea del prezzo"); assert.equal(r("3", { percorso: "passo" }).campi.percorso, "fine"); assert.equal(r("1", {}, { automatica: true }), null); assert.equal(R.rispondi(risposta("1"), undefined, LUNEDI), null);
+  assert.ok(!("percorso_dal" in r("3", { recent_conversion_date: "2026-12-14T08:59:00Z" }).campi), "un modulo appena arrivato non va perso");
+});
+test("dalle email: solo le parole nuove, niente risposte automatiche, mittente controllato", () => {
+  const m = (altro, testa = {}) => R.daEmail({ subject: "Re: Quando vorreste iniziare?", from: { value: [{ address: "Nadia@Beta.example.com" }] }, text: "1\n\nIl giorno lun 7 dic 2026 alle 10:00 Laura <laura@nostra.example> ha scritto:\n> 1  Entro tre mesi", headers: testa, ...altro }, "mx.nostra.example");
+  assert.deepEqual([m().email, m().testo, m().automatica, m().verificato], ["nadia@beta.example.com", "1", false, false]);
+  assert.equal(m({}, { "authentication-results": "mx.nostra.example; dkim=pass header.d=beta.example.com" }).verificato, true); assert.equal(m({}, { "authentication-results": "mx.male.example; dkim=pass header.d=beta.example.com" }).verificato, false);
+  assert.equal(m({}, { "auto-submitted": "Auto-Submitted: auto-replied" }).automatica, true); assert.equal(m({ subject: "Risposta automatica: ferie" }).automatica, true);
+});
+test("quattro settimane: chi passa, chi si ferma, che cosa dice il lunedì", () => {
+  const m = mondo(undefined, undefined, { 6: '{"chiede":"","quando":"entro gennaio"}' }); for (let i = 0; i < 18; i++) m.avanti();
+  assert.equal(m.oggi, "2026-12-24"); assert.ok(!m.diario.some((d) => d.giorno === "2026-12-08"));
+  const stati = Object.fromEntries(m.contatti.map((x) => [x.firstname, x.percorso])); assert.deepEqual(stati, { Nadia: "vendite", Tom: "vendite", Marco: "passo", Paolo: "stop", Elena: "stop", Sara: "vendite", Luca: "stop", Anna: "vendite", Ivan: "quando", Giulia: "stop", Chiara: "vendite", Davide: "vendite" });
+  const email = m.diario.filter((d) => d.email?.testo); assert.equal(email.length, 10); for (const x of m.contatti) assert.ok(email.filter((d) => d.c === x.id).length <= 3); assert.equal(m.diario.filter((d) => d.compito).length, 6);
+  const l = R.lunedi(m.contatti, "2026-12-28T08:00:00+01:00"); assert.deepEqual(l.righe.map((x) => [x.fonte, x.arrivati, x.passati, x.accettati, x.restituiti, x.fermi]), [["webinar / novembre", 3, 3, 2, 0, 1], ["linkedin / guida-acquisti", 7, 2, 1, 1, 0], ["google / ricerca", 2, 1, 1, 0, 0]]);
+  assert.match(l.frasi[0], /^linkedin \/ guida-acquisti porta più contatti \(7\), ma il commerciale ne accetta di più da webinar/); assert.match(l.testo, /1 contatto passato al commerciale.*mai sentito/); assert.match(l.testo, /numeri sono piccoli/); assert.match(R.lunedi([], LUNEDI).testo, /Nessun contatto/);
+});

@@ -1,0 +1,7 @@
+Leggi il messaggio che una persona ha scritto nel modulo di contatto di un'azienda. Copia due cose dal messaggio, parola per parola, senza tradurre e senza cambiare niente.
+
+"chiede": le parole con cui chiede all'azienda un prezzo, un preventivo, una proposta, una telefonata, un incontro o di vedere il prodotto. Vuoto se non chiede niente di questo. Non conta chi vuole solo leggere, scaricare o capire, e non conta chi vuole vendere qualcosa all'azienda.
+
+"quando": le parole che dicono quando vorrebbe comprare, iniziare o avere il prodotto. Vuoto se non lo dice. Non contano le date del passato, e nemmeno il giorno in cui vuole essere richiamato.
+
+Rispondi solo con JSON, in questa forma: {"chiede": "", "quando": ""}
