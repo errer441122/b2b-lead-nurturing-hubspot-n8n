@@ -3,12 +3,13 @@
 "use strict";
 const INIZIO = "2026-11-30";          // un lunedì. L'8 dicembre è festa
 const LINKEDIN = { utm_source: "linkedin", utm_campaign: "guida-acquisti" }, WEBINAR = { utm_source: "webinar", utm_campaign: "novembre" }, GOOGLE = { utm_source: "google", utm_campaign: "ricerca" };
+// Gmail non ammette il trattino basso nei nomi: i due indirizzi @gmail.com qui sotto non possono essere di nessuno
 const CONTATTI = [
   { firstname: "Nadia", lastname: "Ferri", company: "Azienda Beta", email: "nadia.ferri@beta.example.com", jobtitle: "Responsabile acquisti", numemployees: "100-500", ...LINKEDIN,
     message: "Vorrei capire meglio come lavorate prima di parlarne in azienda.", compila: [0], risponde: { quando: [2, "1"] }, commerciale: [2, "CONNECTED"] },
   { firstname: "Tom", lastname: "Baker", company: "Delta Ltd", email: "tom.baker@delta.example.com", jobtitle: "Operations manager", numemployees: "50-100", hs_language: "en", ...WEBINAR,
     message: "Could you send me a quote for 40 seats?", compila: [0], commerciale: [1, "OPEN_DEAL"] },
-  { firstname: "Marco", lastname: "Leone", company: "Azienda Gamma", email: "marcoleone.gamma@gmail.com", jobtitle: "Titolare", numemployees: "5-25", ...LINKEDIN,
+  { firstname: "Marco", lastname: "Leone", company: "Azienda Gamma", email: "marco_leone@gmail.com", jobtitle: "Titolare", numemployees: "5-25", ...LINKEDIN,
     message: "", compila: [0], risponde: { decide: [1, "1"] } },
   { firstname: "Paolo", lastname: "Riva", company: "Azienda Beta", email: "paolo.riva@beta.example.com", jobtitle: "Tecnico", numemployees: "100-500", ...LINKEDIN,
     message: "Mi interessa la parte tecnica.", compila: [1] },
@@ -22,7 +23,7 @@ const CONTATTI = [
     message: "Siamo già vostri clienti, vorrei sapere che cosa c'è di nuovo.", compila: [3], commerciale: [1, "CONNECTED"] },
   { firstname: "Ivan", lastname: "Novak", company: "Omega GmbH", email: "ivan.novak@omega.example.com", jobtitle: "Head of operations", numemployees: "25-50", hs_language: "en", ...GOOGLE,
     message: "We are comparing a few options, no hurry.", compila: [3], risponde: { quando: [1, "3"] } },
-  { firstname: "Giulia", lastname: "Conti", company: "", email: "giulia.conti.tesi@gmail.com", jobtitle: "Studentessa", numemployees: "", ...LINKEDIN,
+  { firstname: "Giulia", lastname: "Conti", company: "", email: "giulia_conti@gmail.com", jobtitle: "Studentessa", numemployees: "", ...LINKEDIN,
     message: "Mi serve la guida per la tesi.", compila: [4] },
   { firstname: "Chiara", lastname: "Fonti", company: "Azienda Iota", email: "chiara.fonti@iota.example.com", jobtitle: "Assistente di direzione", numemployees: "50-100", ...LINKEDIN,
     message: "Raccolgo informazioni per il direttore.", compila: [4], risponde: { decide: [2, "Ne ho parlato con il direttore, per noi se ne riparla dopo l'estate."] }, commerciale: [2, "BAD_TIMING"] },

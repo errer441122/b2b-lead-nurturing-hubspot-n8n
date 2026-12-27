@@ -15,7 +15,7 @@ function mondo(contatti = CONTATTI, inizio = INIZIO, risposteAI = {}) {
     for (const c of m.contatti) {
       if (!daGuardare(c, ora("09:30"))) continue;
       const colleghi = m.contatti.filter((x) => dominio(x.email) && dominio(x.email) === dominio(c.email) && x.percorso);
-      const d = decidi(c, { consenso: c.senzaPermesso ? "NOT_SPECIFIED" : c.percorso === "stop" ? "UNSUBSCRIBED" : "SUBSCRIBED", colleghi, ai: risposteAI[c.id], mittente: "Laura, Nostra Azienda" }, ora("09:30"));
+      const d = decidi(c, { consenso: c.senzaPermesso ? "NOT_SPECIFIED" : c.percorso === "stop" ? "UNSUBSCRIBED" : "SUBSCRIBED", colleghi, ai: risposteAI[c.id], mittente: "Laura Bassi, Nostra Azienda" }, ora("09:30"));
       if (d) scrivi(c, d);
     }
     return m;

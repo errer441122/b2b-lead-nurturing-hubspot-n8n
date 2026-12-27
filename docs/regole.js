@@ -67,7 +67,8 @@ const PERSONALI = /^(?:(?:gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|
 const dominio = (email) => { const d = String(email || "").toLowerCase().split("@")[1] || ""; return PERSONALI.test(d) ? "" : d; };
 // nel saluto di un'email va solo un nome fatto di lettere: chi compila il modulo potrebbe scriverci qualsiasi cosa
 const nomeProprio = (s) => (/^[\p{L}\p{M}][\p{L}\p{M}' -]{0,39}$/u.test(String(s || "").trim()) ? String(s).trim() : "");
-const chiE = (c) => [[c.firstname, c.lastname].filter(Boolean).join(" ") || c.email, c.company].filter(Boolean).map((x) => senzaLink(x).slice(0, 80)).join(", ");
+const inRiga = (s) => senzaLink(String(s ?? "").replace(/\s+/g, " ").trim()).slice(0, 120);
+const chiE = (c) => [[c.firstname, c.lastname].filter(Boolean).join(" ") || c.email, c.company].filter(Boolean).map(inRiga).join(", ");
 
 // ---------- il messaggio libero: l'AI copia le parole, il conto dei mesi lo fanno le regole
 const MESI = ["gennaio|january", "febbraio|february", "marzo|march", "aprile|april", "maggio|may", "giugno|june", "luglio|july", "agosto|august", "settembre|september", "ottobre|october", "novembre|november", "dicembre|december"];
@@ -130,7 +131,7 @@ function compito(c, v, r, { titolo, perche, parole, urgente, segue }, adesso) {
   return {
     contatto: c.id, proprietario: segue?.hubspot_owner_id || "", urgente: !!urgente, entro: prossimo(adesso), oggetto: `${titolo}: ${chiE(c)}`,
     testo: ["PERCHÉ ORA", `- ${perche}`, `- ${v.punti} punti: ${v.perche.join(", ") || "nessuno"}`, ...(scrivi(r) ? ["", "HA RISPOSTO", ...scrivi(r).split("; ").map((x) => "- " + x)] : []),
-      ...(parole ? ["", "HA SCRITTO", ...senzaLink(parole).slice(0, 2000).split("\n").map((x) => "> " + x)] : []), "", `Ruolo: ${senzaLink(c.jobtitle || "non indicato")}. Email ricevute da noi: ${ricevute.join(", ") || "nessuna"}. Arriva da: ${senzaLink(c.percorso_fonte || fonte(c))}.`,
+      ...(parole ? ["", "HA SCRITTO", ...senzaLink(parole).slice(0, 2000).split("\n").map((x) => "> " + x)] : []), "", `Ruolo: ${inRiga(c.jobtitle || "non indicato")}. Email ricevute da noi: ${ricevute.join(", ") || "nessuna"}. Arriva da: ${inRiga(c.percorso_fonte || fonte(c))}.`,
       "", "Dopo averlo sentito scegli il Lead Status: Connected se va avanti, Bad Timing se non è il momento, Unqualified se non è adatto. Il conto del lunedì si fa con quello."].join("\n"),
   };
 }
@@ -164,12 +165,18 @@ const attivita = (x) => ({ properties: { hs_task_subject: x.oggetto, hs_task_bod
   associations: [{ to: { id: x.contatto }, types: [{ associationCategory: "HUBSPOT_DEFINED", associationTypeId: 204 }] }] });
 // finché c'è un indirizzo di prova, ogni email arriva lì e non al contatto
 const conProva = (e, prova) => (prova ? { ...e, a: prova, oggetto: `[prova, per ${e.a}] ${e.oggetto}` } : e);
-// L'email si segna in HubSpot prima di inviarla, così non parte mai due volte. Se poi non parte: indirizzo rifiutato, ci si ferma;
-// linea caduta a metà, non si sa se è arrivata e non si riprova; tutto il resto, si rimette com'era e fra un quarto d'ora si riprova
+// Tutto si segna in HubSpot prima di farlo, così niente succede due volte. Se poi l'email non parte: indirizzo sbagliato, ci si ferma;
+// linea caduta a metà, forse è arrivata e non si riprova; tutto il resto, si rimette com'era e fra un quarto d'ora si riprova
 function nonPartita(prima, errore) {
-  if (/\b55[0-4]\b/.test(errore)) return { percorso: "stop", percorso_perche: "Nessuna email: il suo indirizzo non riceve" };
-  if (/timeout|timed out|closed|reset|hang up/i.test(errore)) return { percorso_perche: "Email da controllare: la linea è caduta durante l'invio" };
-  return { percorso: prima.percorso || "", percorso_dal: prima.percorso_dal || "" };
+  if (/\b5\.[12]\.\d|(?:no such|unknown|invalid) (?:user|recipient|mailbox)|user unknown|mailbox unavailable|does not exist/i.test(errore)) return { percorso: "stop", percorso_perche: "Nessuna email: il suo indirizzo non riceve" };
+  if (/timeout|timed out|closed|reset|hang up/i.test(errore) && !/connection timeout|greeting|refused/i.test(errore)) return { percorso_perche: "Email da controllare: la linea è caduta durante l'invio, forse è arrivata" };
+  return { percorso: prima?.percorso || "", percorso_dal: prima?.percorso_dal || "" };
+}
+// Quello che HubSpot non ha accettato lo fa una persona, avvisata per email. Il giro di ogni quarto d'ora invece si rifà da solo
+function aMano({ risposta, compito, email }, che) {
+  if (che === "compito") return { oggetto: `Da fare a mano: ${compito.oggetto}`, testo: `HubSpot non ha creato questa attività.\n\n${compito.testo}` };
+  if (che === "iscrizione") return { oggetto: `Da fare a mano: ${email.a} non vuole altre email`, testo: "Ha risposto STOP. Il programma non gli scrive più, ma in HubSpot risulta ancora iscritto: toglilo a mano." };
+  return risposta ? { oggetto: `Da fare a mano: ha risposto ${risposta.email}`, testo: `HubSpot non risponde, quindi questa risposta non è registrata. Aprila nella casella.\n\n${senzaLink(risposta.testo).slice(0, 2000)}` } : null;
 }
 
 // ---------- le risposte alle email
@@ -185,10 +192,13 @@ function verificata(riga, indirizzo, server) {
   if (!server || !d || pezzi[0].split(/\s/)[0] !== server.toLowerCase() || pezzi.some((x) => /^dmarc=fail/.test(x))) return false;
   return pezzi.some((x) => (/^dkim=pass\b/.test(x) && suo((x.match(/\bheader\.(?:d=|i=[^\s@]*@)([^\s;]+)/) || [])[1])) || (/^spf=pass\b/.test(x) && suo((x.match(/\bsmtp\.mailfrom=(?:[^\s@]*@)?([^\s;]+)/) || [])[1])));
 }
-// m: l'email come la dà n8n. Le risposte automatiche non contano come risposte
+// m: l'email come la dà n8n nel formato «simple», che di ogni intestazione tiene la prima riga: la scrive il server di posta dell'azienda, sopra a quelle del mittente.
+// Le risposte automatiche non contano come risposte. Un mittente ambiguo, con due indirizzi, non si legge: l'email resta nella casella
 function daEmail(m, server) {
-  const testa = (n) => String(m.headers?.[n] || "").replace(/^[^:]*:\s*/, "").trim().toLowerCase(), da = String(m.from?.value?.[0]?.address || "").toLowerCase();
-  return { email: da, testo: soloRisposta(m.text), verificato: verificata(testa("authentication-results"), da, server),
+  const testa = (n) => String(m.metadata?.[n] || "").trim().toLowerCase(), scritto = String(m.from || "").replace(/"(?:[^"\\]|\\.)*"/g, ""), [uno, altro] = scritto.match(/<[^<>]*>/g) || [scritto];
+  const da = altro ? "" : ((uno.trim().match(/^<?([^\s<>,@]+@[^\s<>,@]+)>?$/) || [])[1] || "").toLowerCase();
+  const daHtml = String(m.textHtml || "").replace(/<(style|script|head)\b[^]*?<\/\1>|<blockquote\b[^]*$/gi, "").replace(/<br\b[^>]*>|<\/(?:p|div)>/gi, "\n").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  return { email: da, testo: soloRisposta(m.textPlain || daHtml), verificato: verificata(testa("authentication-results"), da, server),
     automatica: !da || !["", "no"].includes(testa("auto-submitted")) || !!testa("x-autoreply") || /bulk|junk|auto_reply|list/.test(testa("precedence")) || /^(mailer-daemon|postmaster)@/.test(da) || /^\s*(automatic reply|autoreply|risposta automatica|fuori (?:sede|ufficio)|out of (?:the )?office)/i.test(m.subject || "") };
 }
 const STOP = /^\W*(?:stop|unsubscribe|cancellat?emi|cancellami|disiscriv\p{L}*|basta|non scriv\p{L}+ più|remove me)(?!\p{L})/iu;
@@ -197,13 +207,15 @@ function rispondi(m, c, adesso) {
   const r = rileggi(c.percorso_risposte), d = DOMANDE.find((x) => x.id === c.percorso), n = m.testo.match(/^\W*([123])(?!\d)[\s.,;:)-]*([^]*)$/);
   // vale come numero solo se non c'è altro, o se ha ricopiato la scelta: «2 persone e 30 sedie» lo legge una persona
   const resto = n && semplice(n[2]).replace(/[.!,]+$/, ""), scelta = d && n && (!resto || /^(?:grazie|thanks|thank you|saluti|cordiali saluti)/.test(resto) || [d.it, d.en].some((l) => semplice(l[2 + +n[1]]) === resto)) ? n[1] - 1 : -1;
+  // ferma le email a chi le sta ricevendo. Chi è già passato al commerciale resta dov'è
+  const ferma = (perche) => (c.percorso in ATTESE ? { percorso: "stop", percorso_perche: perche } : { percorso_perche: c.percorso_perche || perche });
   // STOP vale sempre, anche da un mittente non confermato: meglio perdere un contatto che scrivere a chi ha detto basta
-  if (STOP.test(m.testo)) return { azione: "disiscrivi", perche: "ha scritto STOP", email: { a: c.email }, campi: { percorso: "stop", percorso_perche: "Ha chiesto di non ricevere altre email" } };
+  if (STOP.test(m.testo)) return { azione: "disiscrivi", perche: "ha scritto STOP", email: { a: c.email }, campi: ferma("Ha chiesto di non ricevere altre email") };
   const vale = scelta >= 0 && m.verificato; if (vale) r[d.id] = scelta;
   const v = valuta(c, r), base = { percorso_punti: String(v.punti), percorso_perche: `${v.punti} punti: ${v.perche.join(", ")}`, percorso_risposte: scrivi(r), ...(haScritto(c) ? {} : { percorso_dal: new Date(adesso).toISOString() }) };      // l'attesa riparte da quando risponde
   const alCommerciale = (perche, urgente) => ({ azione: "commerciale", perche, campi: { ...base, ...passaggio(c), percorso_perche: perche }, compito: compito(c, v, r, { titolo: urgente ? "Da chiamare" : "Ha risposto", perche, parole: vale ? "" : m.testo + (m.verificato ? "" : "\n(non è confermato che l'abbia scritta questa persona: apri l'email nella casella prima di rispondere)"), urgente, segue: c }, adesso) });
   // un mittente non confermato ferma le email e crea un compito, ma non cambia né i punti né la fase del contatto
-  if (!m.verificato) return { ...alCommerciale("ha risposto, ma il mittente non è confermato", CHIEDE.test(m.testo)), campi: { percorso: "stop", percorso_perche: "Fermato: ha risposto un mittente non confermato, controlla l'email" } };
+  if (!m.verificato) return { ...alCommerciale("ha risposto, ma il mittente non è confermato", CHIEDE.test(m.testo)), campi: ferma("Fermato: ha risposto un mittente non confermato, controlla l'email") };
   if (!vale) return alCommerciale("ha risposto con parole sue", CHIEDE.test(m.testo));
   if (d.id === "passo") return scelta < 2 ? alCommerciale(d.scelte[scelta], true) : { azione: "segna", perche: "niente, grazie", campi: { ...base, percorso: "fine", percorso_perche: "Finito: ha risposto «Niente, grazie»" } };
   return v.punti >= SOGLIA && !seguito(c) ? alCommerciale(`${d.nome.toLowerCase()}: ${d.scelte[scelta]}`) : { azione: "segna", perche: d.scelte[scelta], campi: base };
@@ -215,7 +227,7 @@ const FERMO_DOPO = 3;                                             // giorni lavo
 function conta(contatti, adesso) {
   const righe = {};
   for (const c of contatti.filter((x) => x.percorso)) {
-    const x = (righe[c.percorso_fonte || "non indicata"] ||= { fonte: c.percorso_fonte || "non indicata", arrivati: 0, email: 0, passati: 0, accettati: 0, restituiti: 0, fermi: 0 }), passato = c.percorso === "vendite";
+    const x = (righe[c.percorso_fonte || "non indicata"] ||= { fonte: inRiga(c.percorso_fonte || "non indicata"), arrivati: 0, email: 0, passati: 0, accettati: 0, restituiti: 0, fermi: 0 }), passato = c.percorso === "vendite";
     x.arrivati++; if (c.percorso in ATTESE) x.email++; if (!passato) continue;
     x.passati++;
     if (CHIUSI.includes(c.hs_lead_status)) x.restituiti++; else if (ACCETTATI.includes(c.hs_lead_status) || DOPO_LEAD.includes(c.lifecyclestage)) x.accettati++;
@@ -231,8 +243,8 @@ function lunedi(contatti, adesso) {
   else frasi.push("Il commerciale non ha ancora accettato nessun contatto.");
   if (tot("fermi")) frasi.push(`${tot("fermi")} ${tot("fermi") === 1 ? "contatto passato" : "contatti passati"} al commerciale da almeno ${FERMO_DOPO} giorni lavorativi e mai ${tot("fermi") === 1 ? "sentito" : "sentiti"}.`);
   if (tot("accettati") < 20) frasi.push("I numeri sono piccoli: servono a farsi domande, non a spostare il budget.");
-  const riga = (x) => `- ${senzaLink(x.fonte)}: ${quanti(x.arrivati, "arrivat")}, ${x.passati} al commerciale, ${quanti(x.accettati, "accettat")}, ${quanti(x.restituiti, "restituit")}`;
+  const riga = (x) => `- ${x.fonte}: ${quanti(x.arrivati, "arrivat")}, ${x.passati} al commerciale, ${quanti(x.accettati, "accettat")}, ${quanti(x.restituiti, "restituit")}`;
   return { righe, frasi, oggetto: `Contatti: ${quanti(tot("arrivati"), "arrivat")}, ${tot("passati")} al commerciale, ${quanti(tot("accettati"), "accettat")}`, testo: [...frasi, "", ...righe.map(riga)].join("\n") };
 }
 
-if (typeof module !== "undefined") module.exports = { MODULO, PUNTI, SOGLIA, DOMANDE, ATTESE, CALMA, CAMPI, giorno, lavorativi, prossimo, dominio, mesiDa, leggiMessaggio, valuta, rileggi, seguito, daCercare, colleghiDi, conEmail, nelPercorso, haScritto, daGuardare, decidi, attivita, conProva, nonPartita, soloRisposta, daEmail, rispondi, conta, lunedi };
+if (typeof module !== "undefined") module.exports = { MODULO, PUNTI, SOGLIA, DOMANDE, ATTESE, CALMA, CAMPI, giorno, lavorativi, prossimo, dominio, mesiDa, leggiMessaggio, valuta, rileggi, seguito, daCercare, colleghiDi, conEmail, nelPercorso, haScritto, daGuardare, decidi, attivita, conProva, nonPartita, aMano, soloRisposta, daEmail, rispondi, conta, lunedi };

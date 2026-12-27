@@ -78,19 +78,34 @@ test("le risposte: un numero aggiorna i punti, parole o richieste vanno a una pe
   const parole = r("2 persone e 30 sedie, vedi male.example/x"); assert.equal(parole.azione, "commerciale"); assert.match(parole.compito.testo, /> 2 persone e 30 sedie, vedi male\[\.\]example\/x/); assert.ok(!/non è confermato/.test(parole.compito.testo)); const falsa = r("1", {}, { verificato: false }); assert.deepEqual([falsa.azione, Object.keys(falsa.campi), falsa.campi.percorso], ["commerciale", ["percorso", "percorso_perche"], "stop"], "un mittente non confermato ferma le email e basta"); assert.match(falsa.compito.testo, /> 1\n> \(non è confermato/);
   for (const x of ["STOP", "stop grazie", "Basta!", "unsubscribe", "Non scrivetemi più"]) assert.equal(r(x).azione, "disiscrivi", x); assert.equal(r("Stoppiamo tutto fino a maggio").azione, "commerciale");
   assert.equal(r("2", { percorso: "passo" }).perche, "vuole un'idea del prezzo"); assert.equal(r("3", { percorso: "passo" }).campi.percorso, "fine"); assert.equal(r("1", {}, { automatica: true }), null); assert.equal(R.rispondi(risposta("1"), undefined, LUNEDI), null);
+  for (const x of [r("STOP", { percorso: "vendite" }), r("ok", { percorso: "vendite" }, { verificato: false })]) assert.ok(!("percorso" in x.campi), "chi è già passato al commerciale non torna indietro");
   assert.ok(!("percorso_dal" in r("3", { recent_conversion_date: "2026-12-14T08:59:00Z" }).campi), "un modulo appena arrivato non va perso");
 });
 test("dalle email: solo le parole nuove, niente risposte automatiche, mittente controllato", () => {
-  const m = (altro, testa = {}) => R.daEmail({ subject: "Re: Quando vorreste iniziare?", from: { value: [{ address: "Nadia@Beta.example.com" }] }, text: "1\n\nIl giorno lun 7 dic 2026 alle 10:00 Laura <laura@nostra.example> ha scritto:\n> 1  Entro tre mesi", headers: testa, ...altro }, "mx.nostra.example");
+  const citazione = "Il giorno lun 7 dic 2026 alle 10:00 Laura <laura@nostra.example> ha scritto:";
+  const m = (altro, testa = {}) => R.daEmail({ subject: "Re: Quando vorreste iniziare?", from: '"Ferri, Nadia" <Nadia@Beta.example.com>', textPlain: `1\n\n${citazione}\n> 1  Entro tre mesi`, textHtml: "", metadata: testa, ...altro }, "mx.nostra.example");
   assert.deepEqual([m().email, m().testo, m().automatica, m().verificato], ["nadia@beta.example.com", "1", false, false]);
   assert.equal(m({}, { "authentication-results": "mx.nostra.example; dkim=pass header.d=beta.example.com" }).verificato, true); assert.equal(m({}, { "authentication-results": "mx.male.example; dkim=pass header.d=beta.example.com" }).verificato, false);
-  assert.equal(m({}, { "auto-submitted": "Auto-Submitted: auto-replied" }).automatica, true); assert.equal(m({ subject: "Risposta automatica: ferie" }).automatica, true);
+  assert.equal(m({ from: "Ferri, Nadia <nadia@beta.example.com>" }).email, "nadia@beta.example.com"); assert.equal(m({ from: "nadia@beta.example.com" }).email, "nadia@beta.example.com"); assert.equal(m({ from: '"nadia@beta.example.com" <x@male.example>' }).email, "x@male.example");
+  const due = m({ from: "<nadia@beta.example.com> <x@male.example>" }); assert.deepEqual([due.email, due.automatica], ["", true], "due indirizzi: non si indovina");
+  assert.equal(m({ textPlain: "", textHtml: `<head><style>p{}</style></head><p>Ne parliamo&nbsp;a marzo</p><div>${citazione.replace("<", "&lt;").replace(">", "&gt;")}</div><blockquote>1 Entro tre mesi</blockquote>` }).testo, "Ne parliamo a marzo");
+  assert.equal(m({}, { "auto-submitted": "auto-replied" }).automatica, true); assert.equal(m({ subject: "Risposta automatica: ferie" }).automatica, true);
+});
+test("se qualcosa non riesce: non si scrive due volte, non si perde niente, non si ferma chi non c'entra", () => {
+  const prima = { percorso: "quando", percorso_dal: "2026-12-07T09:00:00Z" }, dopo = (e) => R.nonPartita(prima, e);
+  assert.equal(dopo("Can't send mail - all recipients were rejected: 550 5.1.1 User unknown").percorso, "stop"); assert.ok(!("percorso" in dopo("Connection closed unexpectedly")), "forse è arrivata: non si rimanda");
+  for (const e of ["550 5.7.1 Relaying denied", "Connection timeout", "connect ECONNREFUSED 127.0.0.1:25", "Invalid login: 535 5.7.8", "451 4.3.0 riprova"]) assert.deepEqual(dopo(e), prima, e); assert.deepEqual(R.nonPartita(undefined, "x"), { percorso: "", percorso_dal: "" });
+  const d = R.rispondi(risposta("vedi male.example/x"), nelPercorso(), LUNEDI); assert.match(R.aMano(d, "compito").testo, /HA SCRITTO/); assert.match(R.aMano({ email: { a: base.email } }, "iscrizione").testo, /toglilo a mano/);
+  assert.match(R.aMano({ risposta: { email: base.email, testo: "vedi male.example/x" } }, "contatto").testo, /male\[\.\]example/); assert.equal(R.aMano({ email: {} }, "contatto"), null, "il giro si rifà da solo");
+  const a = R.attivita({ contatto: "1", proprietario: "", urgente: true, entro: "2026-12-15", oggetto: "x", testo: "<b>\nciao" }); assert.equal(a.properties.hs_task_body, "&lt;b&gt;<br>ciao"); assert.ok(!("hubspot_owner_id" in a.properties));
+  assert.equal(R.conProva({ a: "x@y.example", oggetto: "z" }, "noi@nostra.example").a, "noi@nostra.example"); assert.equal(R.conProva({ a: "x@y.example", oggetto: "z" }, "").a, "x@y.example");
 });
 test("quattro settimane: chi passa, chi si ferma, che cosa dice il lunedì", () => {
-  const m = mondo(undefined, undefined, { 6: '{"chiede":"","quando":"entro gennaio"}' }); for (let i = 0; i < 18; i++) m.avanti();
+  const m = mondo(undefined, undefined, carica("../docs/risposte-ai.js").RISPOSTE_AI); for (let i = 0; i < 18; i++) m.avanti();
   assert.equal(m.oggi, "2026-12-24"); assert.ok(!m.diario.some((d) => d.giorno === "2026-12-08"));
   const stati = Object.fromEntries(m.contatti.map((x) => [x.firstname, x.percorso])); assert.deepEqual(stati, { Nadia: "vendite", Tom: "vendite", Marco: "passo", Paolo: "stop", Elena: "stop", Sara: "vendite", Luca: "stop", Anna: "vendite", Ivan: "quando", Giulia: "stop", Chiara: "vendite", Davide: "vendite" });
   const email = m.diario.filter((d) => d.email?.testo); assert.equal(email.length, 10); for (const x of m.contatti) assert.ok(email.filter((d) => d.c === x.id).length <= 3); assert.equal(m.diario.filter((d) => d.compito).length, 6);
   const l = R.lunedi(m.contatti, "2026-12-28T08:00:00+01:00"); assert.deepEqual(l.righe.map((x) => [x.fonte, x.arrivati, x.passati, x.accettati, x.restituiti, x.fermi]), [["webinar / novembre", 3, 3, 2, 0, 1], ["linkedin / guida-acquisti", 7, 2, 1, 1, 0], ["google / ricerca", 2, 1, 1, 0, 0]]);
   assert.match(l.frasi[0], /^linkedin \/ guida-acquisti porta più contatti \(7\), ma il commerciale ne accetta di più da webinar/); assert.match(l.testo, /1 contatto passato al commerciale.*mai sentito/); assert.match(l.testo, /numeri sono piccoli/); assert.match(R.lunedi([], LUNEDI).testo, /Nessun contatto/);
+  const finto = R.lunedi([{ percorso: "vendite", percorso_dal: LUNEDI, hs_lead_status: "OPEN", percorso_fonte: "male.example/x\n- google: 99 arrivati" }], LUNEDI); assert.ok(!/male\.example/.test(finto.testo) && !/^- google/m.test(finto.testo), finto.testo);
 });

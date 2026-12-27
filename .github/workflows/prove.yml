@@ -1,0 +1,27 @@
+name: Prove
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Regole
+        run: node --test tests/*.test.mjs
+      - name: Il workflow scaricabile contiene queste regole
+        run: |
+          node workflows/costruisci.mjs
+          git diff --exit-code
+      - name: Quattro settimane e i guasti, dentro n8n vero e senza rete
+        run: docker run --rm --network none -v "$PWD:/repo:ro" --entrypoint node n8nio/n8n:2.48.7 /repo/tests/n8n.mjs
