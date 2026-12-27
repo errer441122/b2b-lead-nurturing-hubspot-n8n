@@ -15,7 +15,7 @@ const VERO = process.argv.includes("--vero"), META = process.argv.find((x) => x 
 const H = fintoHubspot(8099), uscita = fintaSpedizione(8025), casella = fintaCasella(8143), P = uscita.arrivate;
 H.ai = (t) => { const c = CONTATTI.find((x) => x.message && t.includes(x.message)); return c ? RISPOSTE_AI[c.id] : '{"chiede":"","quando":""}'; };      // le risposte vere del modello, registrate
 const chiave = VERO ? await chiediChiave() : "prova", chiama = cliente(chiave, VERO ? undefined : FINTO);
-const { iscrizione, invio, fatti } = await prepara(chiama), modulo = VERO ? invio : invio.replace(/^https:\/\/[^/]+/, FINTO); console.log(fatti.length ? `Creato in HubSpot: ${fatti.join(", ")}.` : "In HubSpot c'era già tutto.");
+const { iscrizione, invio, fatti } = await prepara(chiama).catch((e) => { console.error(e.message); process.exit(1); }), modulo = VERO ? invio : invio.replace(/^https:\/\/[^/]+/, FINTO); console.log(fatti.length ? `Creato in HubSpot: ${fatti.join(", ")}.` : "In HubSpot c'era già tutto.");
 assert.deepEqual((await prepara(chiama)).fatti, [], "preparare due volte non crea doppioni");
 
 // il workflow com'è scaricato: cambiano solo indirizzi, credenziali di prova e attese tra i tentativi, e le due sveglie diventano pulsanti

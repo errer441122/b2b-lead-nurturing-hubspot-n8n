@@ -10,6 +10,8 @@ const CAMPI_NUOVI = [["percorso", "Percorso", "enumeration", "select"], ["percor
   ["percorso_risposte", "Percorso: risposte", "string", "text"], ["percorso_fonte", "Percorso: prima fonte", "string", "text"], ["utm_source", "UTM source", "string", "text"], ["utm_campaign", "UTM campaign", "string", "text"]];
 const PERMESSO = "Accetto di ricevere qualche email su questo argomento", TRATTAMENTO = "Accetto che usiate questi dati per rispondermi";
 
+const PERMESSI = ["crm.objects.contacts.read", "crm.objects.contacts.write", "crm.schemas.contacts.read", "crm.schemas.contacts.write", "communication_preferences.read", "communication_preferences.write", "forms"];
+
 // Una chiamata a HubSpot. 404 in lettura vuol dire «non c'è» e dà null
 export const cliente = (chiave, base = "https://api.hubapi.com") => async (metodo, dove, corpo) => {
   for (let i = 0; ; i++) {
@@ -17,6 +19,7 @@ export const cliente = (chiave, base = "https://api.hubapi.com") => async (metod
     if (r.status === 429 && i < 6) { await new Promise((f) => setTimeout(f, 2000)); continue; }      // troppe richieste insieme: aspetta e riprova
     let j = {}; try { j = JSON.parse((await r.text()) || "{}"); } catch { /* non è JSON */ }
     if (r.ok) return j; if (r.status === 404 && metodo === "GET") return null;
+    if (r.status === 403 && j.category === "MISSING_SCOPES") throw new Error(`HubSpot riconosce la chiave, ma le manca un permesso (si è fermato su ${dove.replace(/^https:\/\/[^/]+|\?.*$/g, "").split("/")[1]}).\nUsane una con tutti questi permessi, da Development > Keys > Service keys:\n  ${PERMESSI.join("\n  ")}`);
     throw new Error(`HubSpot risponde ${r.status} a ${metodo} ${dove.replace(/^https:\/\/[^/]+|\?.*$/g, "").replace(/submit\/.*/, "submit")}: ${j.message || ""} ${(j.errors || []).map((e) => e.message).join("; ")}`);
   }
 };

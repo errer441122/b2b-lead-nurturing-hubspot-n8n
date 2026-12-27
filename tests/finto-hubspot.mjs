@@ -6,7 +6,7 @@ const TIPI = [{ id: "5", name: "Marketing Information", purpose: "Marketing" }, 
 const DI_SERIE = ["hs_legal_basis", "email", "firstname", "lastname", "company", "jobtitle", "numemployees", "message", "hs_language", "hubspot_owner_id", "lifecyclestage", "hs_lead_status", "hs_email_optout", "hs_email_bounce", "num_conversion_events", "recent_conversion_date", "recent_conversion_event_name", "notes_last_contacted", "hs_email_domain"];
 export function fintoHubspot(porta) {
   const crea = (properties) => (H.contatti.push({ id: String(100 + H.creati++), properties }), H.contatti.at(-1));
-  const H = { creati: 0, contatti: [], attivita: [], consensi: {}, campi: new Map(), gruppi: [], moduli: [], guasto: null, ai: "", chiamate: [] };
+  const H = { creati: 0, contatti: [], attivita: [], consensi: {}, campi: new Map(), gruppi: [], moduli: [], guasto: null, senza: "", ai: "", chiamate: [] };
   const vale = (p, { propertyName: n, operator: o, value: v, values }) => { const x = p[n] ?? "", num = (y) => (/^\d+$/.test(y) ? +y : Date.parse(y)); return o === "EQ" ? String(x).toLowerCase() === v.toLowerCase() : o === "IN" ? values.includes(String(x).toLowerCase()) : o === "HAS_PROPERTY" ? x !== "" : x === "" ? false : o === "GTE" ? num(x) >= num(v) : o === "LTE" ? num(x) <= num(v) : assert.fail("operatore " + o); };
   http.createServer(async (req, res) => {
     let t = ""; for await (const c of req) t += c;
@@ -14,6 +14,7 @@ export function fintoHubspot(porta) {
     H.chiamate.push({ m: req.method, p, corpo });
     if (p.startsWith("/v1/")) return H.ai === null ? no(500, "AI spenta") : dice(200, { choices: [{ message: { content: typeof H.ai === "function" ? H.ai(corpo.messages[1].content) : H.ai } }] });
     if (req.headers.authorization !== "Bearer prova") return no(401, "chiave sbagliata");
+    if (H.senza && p.startsWith(H.senza)) return dice(403, { status: "error", category: "MISSING_SCOPES", message: "The scope needed for this API call isn't available for public use." });
     if (H.guasto?.(req.method, p)) return no(503, "HubSpot non risponde");
     let q;
     if (p === "/account-info/2026-09/details") return dice(200, { portalId: 1, dataHostingLocation: "eu1" });

@@ -25,3 +25,7 @@ test("se in HubSpot non c'è più posto per i campi, dice quali ci sono già", a
   const H = fintoHubspot(8098); for (const n of "abcde") H.campi.set("vecchio_" + n, { name: "vecchio_" + n });
   await assert.rejects(prepara(cliente("prova", "http://127.0.0.1:8098")), /vecchio_a, vecchio_b.*Cancella da Settings > Properties/s);
 });
+test("se alla chiave manca un permesso, dice quali servono e non crea niente", async () => {
+  const H = fintoHubspot(8097); H.senza = "/communication-preferences";
+  await assert.rejects(prepara(cliente("prova", "http://127.0.0.1:8097")), /le manca un permesso.*communication-preferences.*communication_preferences\.read/s); assert.equal(H.campi.size, 0);
+});
