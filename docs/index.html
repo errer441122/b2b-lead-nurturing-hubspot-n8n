@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passa al commerciale solo i contatti pronti, e dice perché</title>
+<meta name="description" content="Per le aziende che vendono ad altre aziende e usano HubSpot gratuito. Dà i punti a chi compila il modulo, manda tre email con una domanda ciascuna e passa al commerciale chi è pronto, con il motivo.">
+<link rel="preload" href="fonts/outfit-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stile.css">
+<style>
+h1 { max-width: 32ch; } .vai { display: inline-block; text-decoration: none; background: var(--accent); color: #fff; border-color: var(--accent); } .vai:hover { background: var(--accent-2); }
+.btn:disabled { opacity: .5; cursor: default; }
+#eventi li { padding: 12px 0; } #eventi p { margin: 4px 0 0; } #eventi b { color: var(--ink); }
+.leggi { font: inherit; border: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 0; text-align: left; } .leggi[aria-pressed=true] { font-weight: 600; text-decoration: none; }
+#prova h3.sotto { margin: 34px 0 10px; } #contatti small { display: block; color: var(--muted); font-size: 13.5px; } #contatti td:last-child { min-width: 260px; } #contatti td:nth-child(2) { white-space: nowrap; } #prova .scroll { max-height: none; } #frasi li:first-child { font-weight: 600; color: var(--ink); } tr.oggi > * { background: #edf3fa; }
+.num { text-align: right; font-variant-numeric: tabular-nums; } .cols + p { margin: 22px 0 0; max-width: 74ch; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { font: 600 1.05rem/1.3 var(--sans); padding: 0; margin: 0 0 6px; }
+#punti label { display: flex; gap: 10px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; } #punti legend + label { border-top: 0; } #punti label b { margin-left: auto; font-variant-numeric: tabular-nums; } input[type=checkbox] { accent-color: var(--accent); width: 17px; height: 17px; flex-shrink: 0; transform: translateY(2px); }
+#somma { font-size: 1.15rem; margin: 22px 0 0; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><b data-i18n="brand">Contatti pronti</b><nav data-i18n="nav"><a href="#prova">Prova</a><a href="#lunedi">Il lunedì</a><a href="#punti">I punti</a><a href="#ai">L'AI</a><a href="#limiti">Limiti</a><a href="https://github.com/errer441122/b2b-lead-nurturing-hubspot-n8n">GitHub</a></nav>
+<div class="lang-switch" role="group" aria-label="Lingua / Language"><button type="button" data-lang="en" aria-pressed="false">EN</button><button type="button" data-lang="it" aria-pressed="false">IT</button></div></div></header>
+<main class="wrap">
+<h1 data-i18n="h1">Passa al commerciale solo i contatti pronti, e dice perché</h1>
+<p class="sub" data-i18n="intro">Per chi vende ad altre aziende e usa HubSpot gratuito. Gli altri ricevono tre email, con una domanda ciascuna.</p>
+<a class="btn vai" href="#prova" data-i18n="vai">Fai passare i giorni</a>
+<ol class="flow" data-i18n="flow">
+<li><b>Modulo</b>Una persona lascia i dati sul sito. HubSpot li salva insieme alla campagna da cui arriva.</li>
+<li><b>Punti</b>Contano chi è e che cosa ha detto. Accanto a ogni punto c'è scritto il motivo.</li>
+<li><b>Tre email</b>Chi non è pronto riceve una domanda alla volta. La risposta cambia i punti, STOP ferma tutto.</li>
+<li><b>Commerciale</b>Chi è pronto diventa un'attività in HubSpot, con il perché. Il lunedì arriva il conto per campagna.</li>
+</ol>
+<p class="sim" data-i18n="sim"><b>Persone e aziende sono inventate.</b> La pagina usa le stesse regole del programma, che ha girato per quattro settimane dentro n8n con un finto HubSpot. Nessuna azienda lo ha ancora usato.</p>
+
+<section id="prova">
+<h2 data-i18n="prova_h">Quattro settimane, un giorno alla volta</h2>
+<p class="sub" data-i18n="prova_sub">Dodici persone compilano il modulo di un'azienda inventata. A ogni clic il tempo passa, e le regole decidono a chi scrivere, chi aspettare e chi passare al commerciale.</p>
+<div class="row"><button class="btn" type="submit" id="avanti" data-i18n="avanti">Giorno dopo</button><button class="btn" type="button" id="fine" data-i18n="fine">Vai alla fine</button><button class="btn" type="button" id="capo" data-i18n="capo">Ricomincia</button></div>
+<p class="moved" id="oggi" aria-live="polite"></p>
+<div class="duo"><ul class="plain" id="eventi"></ul><div class="mail" id="foglio"><div id="f-testa"></div><pre id="f-testo"></pre></div></div>
+<h3 class="sotto" data-i18n="ora_h">Come sono adesso in HubSpot</h3>
+<div class="scroll tall"><table><thead data-i18n="ora_th"><tr><th>Contatto</th><th>Arriva da</th><th class="num">Punti</th><th>Adesso</th><th>Perché</th></tr></thead><tbody id="contatti"></tbody></table></div>
+</section>
+
+<section id="lunedi">
+<h2 data-i18n="lun_h">Il lunedì: quale campagna porta contatti buoni</h2>
+<p class="sub" data-i18n="lun_sub">Dopo le quattro settimane il marketing riceve questo per email. Contano i contatti che il commerciale accetta, non quelli che arrivano.</p>
+<div class="scroll"><table><thead data-i18n="lun_th"><tr><th>Campagna</th><th class="num">Arrivati</th><th class="num">Al commerciale</th><th class="num">Accettati</th><th class="num">Restituiti</th></tr></thead><tbody id="righe"></tbody></table></div>
+<ul class="plain" id="frasi" style="margin-top:18px"></ul>
+</section>
+
+<section id="punti">
+<h2 data-i18n="pun_h">Perché servono 60 punti</h2>
+<p class="sub" data-i18n="pun_sub">Chi è vale al massimo 50 punti, che cosa ha detto al massimo 55. Da sole le due metà non bastano: non passa il direttore giusto che non ha ancora risposto, e non passa l'entusiasta che non è un possibile cliente. Prova a spuntare le voci.</p>
+<div class="cols"><fieldset id="p-chi"></fieldset><fieldset id="p-cosa"></fieldset></div>
+<p class="moved" id="somma" aria-live="polite"></p>
+<p data-i18n="pun_nota">Chi chiede un prezzo o una telefonata passa subito, senza contare i punti. I valori li ho scelti io: un'azienda li corregge guardando chi ha comprato davvero.</p>
+</section>
+
+<section id="ai">
+<h2 data-i18n="ai_h">A che cosa serve l'AI</h2>
+<p class="sub" data-i18n="ai_sub">Solo a leggere il campo libero del modulo. Copia due cose, la richiesta e la data, e se scrive parole che nel messaggio non ci sono vengono buttate. Punti, email e passaggi li decidono regole fisse.</p>
+<div class="scroll"><table><thead data-i18n="ai_th"><tr><th>40 messaggi inventati</th><th>Regole da sole</th><th>Regole e AI</th></tr></thead><tbody data-i18n="ai_tb"><tr><th scope="row">Chiede un prezzo o una telefonata</th><td>4 su 15</td><td>14 su 15</td></tr><tr><th scope="row">Dice quando vuole iniziare</th><td>0 su 9</td><td>9 su 9</td></tr><tr><th scope="row">Presi per una richiesta, ma non lo erano</th><td>3 su 25</td><td>3 su 25</td></tr></tbody></table></div>
+<p class="sub" style="margin:14px 0 0" data-i18n="ai_nota">Il modello è gratuito (qwen3.5:4b) e gira su un normale PC. Anche i messaggi li ha scritti un'AI: quelli veri sono più confusi. Se l'AI è spenta il programma continua, e la domanda si fa per email.</p>
+</section>
+
+<section id="limiti">
+<div class="cols"><div><h2 data-i18n="non_h">A chi non scrive</h2><ul class="plain" data-i18n="non">
+<li><b>A chi non ha dato il permesso.</b> Lo chiede a HubSpot prima di ogni email.</li>
+<li><b>A chi risponde STOP,</b> anche se il mittente non è confermato.</li>
+<li><b>A chi è già cliente</b> o ha già un commerciale che lo segue.</li>
+<li><b>Ai colleghi</b> di una persona con cui il commerciale sta parlando.</li>
+<li><b>A chi ha già ricevuto le tre email.</b> Se torna guadagna punti, non altre email.</li>
+</ul></div><div><h2 data-i18n="lim_h">Dove si ferma</h2><ul class="plain" data-i18n="lim">
+<li><b>Capisce solo 1, 2, 3 e STOP.</b> Una risposta scritta a parole passa a una persona.</li>
+<li><b>Non vede aperture e clic.</b> Le email partono dalla casella dell'azienda: conta chi risponde.</li>
+<li><b>Legge 200 contatti alla volta,</b> che bastano a un'azienda piccola.</li>
+<li><b>Occupa 8 dei 10 campi in più</b> che HubSpot gratuito permette di creare.</li>
+<li><b>I dodici contatti fanno quello che ho scritto io.</b> Dicono se il programma funziona, non quanto rende.</li>
+</ul></div></div>
+</section>
+</main>
+<footer><div class="wrap" data-i18n="footer">Riccardo Capanna, studente di Digital Marketing. Regole e prove decise da me; il codice l'hanno scritto assistenti AI. <a href="https://github.com/errer441122">GitHub</a></div><div class="wrap"><details class="privacy"><summary>Privacy</summary><div data-i18n="privacy"><p>Niente cookie, statistiche o pubblicità: io non ricevo dati su chi visita. La pagina è ospitata su GitHub Pages, quindi quando la apri GitHub (GitHub, Inc.) riceve il tuo indirizzo IP e lo conserva per sicurezza, come <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages#data-collection">spiega GitHub</a>.</p><p>Se scegli una lingua (con i pulsanti EN/IT o da un link), la scelta resta salvata solo nel tuo browser (localStorage, <code>portfolio_lang</code>); la cancelli eliminando i dati di questo sito.</p><p>Titolare del trattamento: Riccardo Capanna, che trovi dal suo <a href="https://github.com/errer441122">profilo GitHub</a>. Base giuridica: legittimo interesse a mostrare questo portfolio (art. 6, par. 1, lett. f GDPR). Puoi chiedere accesso, rettifica, cancellazione, limitazione od opposizione (artt. 15-21 GDPR); io non conservo dati su di te, quindi per i registri di GitHub rivolgiti direttamente a loro. Puoi anche presentare reclamo al <a href="https://www.garanteprivacy.it/">Garante</a>. Aggiornata il 27 dicembre 2026.</p></div></details></div></footer>
+<script src="pagina.js"></script><script src="regole.js"></script><script src="contatti.js"></script><script src="risposte-ai.js"></script><script src="simula.js"></script><script src="inglese.js"></script>
+<script>
+"use strict";
+const EN = {
+  titolo: "Sales gets only the contacts that are ready, and the reason why", brand: "Ready contacts",
+  nav: `<a href="#prova">Try it</a><a href="#lunedi">On Monday</a><a href="#punti">The points</a><a href="#ai">The AI</a><a href="#limiti">Limits</a><a href="https://github.com/errer441122/b2b-lead-nurturing-hubspot-n8n">GitHub</a>`,
+  h1: "Sales gets only the contacts that are ready, and the reason why", intro: "For companies that sell to other companies and use free HubSpot. Everyone else gets three emails, one question each.", vai: "Let the days go by",
+  flow: `<li><b>Form</b>A person leaves their details on the website. HubSpot saves them with the campaign they came from.</li><li><b>Points</b>Who they are and what they said both count. Next to every point there is the reason.</li><li><b>Three emails</b>Whoever is not ready gets one question at a time. The answer changes the points, STOP ends everything.</li><li><b>Sales</b>Whoever is ready becomes a task in HubSpot, with the reason. On Monday comes the count by campaign.</li>`,
+  sim: "<b>People and companies are invented.</b> This page uses the same rules as the program, which ran for four weeks inside n8n against a fake HubSpot. No company has used it yet. The program writes its notes in Italian: here they are translated.",
+  prova_h: "Four weeks, one day at a time", prova_sub: "Twelve people fill in the form of an invented company. With every click time goes by, and the rules decide who to write to, who to wait for and who to pass to sales.",
+  avanti: "Next day", fine: "Go to the end", capo: "Start again", ora_h: "Where they are now in HubSpot", ora_th: `<tr><th>Contact</th><th>Comes from</th><th class="num">Points</th><th>Now</th><th>Why</th></tr>`,
+  lun_h: "On Monday: which campaign brings good contacts", lun_sub: "After the four weeks marketing gets this by email. What counts is the contacts sales accepts, not the ones that arrive.", lun_th: `<tr><th>Campaign</th><th class="num">Arrived</th><th class="num">To sales</th><th class="num">Accepted</th><th class="num">Returned</th></tr>`,
+  pun_h: "Why it takes 60 points", pun_sub: "Who they are is worth 50 points at most, what they said 55 at most. Neither half is enough: the right director who has not answered yet does not go through, and neither does the enthusiast who is not a possible customer. Try ticking the boxes.",
+  pun_nota: "Whoever asks for a price or a call goes straight to sales, whatever the points. I chose the values: a company corrects them by looking at who really bought.",
+  ai_h: "What the AI is for", ai_sub: "Only to read the free text box of the form. It copies two things, the request and the date, and words that are not in the message are thrown away. Fixed rules decide points, emails and handovers.",
+  ai_th: "<tr><th>40 invented messages</th><th>Rules alone</th><th>Rules and AI</th></tr>", ai_tb: `<tr><th scope="row">Asks for a price or a call</th><td>4 of 15</td><td>14 of 15</td></tr><tr><th scope="row">Says when they want to start</th><td>0 of 9</td><td>9 of 9</td></tr><tr><th scope="row">Taken for a request, but was not one</th><td>3 of 25</td><td>3 of 25</td></tr>`,
+  ai_nota: "The model is free (qwen3.5:4b) and runs on an ordinary PC. An AI wrote the messages too: real ones are messier. If the AI is off the program goes on, and the question is asked by email.",
+  non_h: "Who it does not write to", non: `<li><b>Anyone who gave no permission.</b> It asks HubSpot before every email.</li><li><b>Anyone who replies STOP,</b> even if the sender is not confirmed.</li><li><b>Customers,</b> and anyone a salesperson already looks after.</li><li><b>Colleagues</b> of a person sales is talking to.</li><li><b>Anyone who already got the three emails.</b> If they come back they earn points, not more emails.</li>`,
+  lim_h: "Where it stops", lim: `<li><b>It only understands 1, 2, 3 and STOP.</b> A reply in words goes to a person.</li><li><b>It does not see opens and clicks.</b> The emails leave from the company's mailbox: what counts is who replies.</li><li><b>It reads 200 contacts at a time,</b> which is enough for a small company.</li><li><b>It takes 8 of the 10 extra fields</b> that free HubSpot lets you create.</li><li><b>The twelve contacts do what I wrote.</b> They show that the program works, not how much it brings in.</li>`,
+  footer: `Riccardo Capanna, Digital Marketing student. I set the rules and the tests; AI assistants wrote the code. <a href="https://github.com/errer441122">GitHub</a>`,
+  privacy: `<p>No cookies, no analytics, no ads: I receive no data about visitors. The page is hosted on GitHub Pages, so when you open it GitHub (GitHub, Inc.) receives your IP address and stores it for security, as <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages#data-collection">GitHub explains</a>.</p><p>If you choose a language (with the EN/IT buttons or a link), the choice is saved only in your browser (localStorage, <code>portfolio_lang</code>); clearing this site's data deletes it.</p><p>Data controller: Riccardo Capanna, whom you can reach from his <a href="https://github.com/errer441122">GitHub profile</a>. Legal basis: legitimate interest in showing this portfolio (GDPR Art. 6(1)(f)). You can ask for access, rectification, erasure, restriction or objection (GDPR Arts. 15-21); I keep no data about you, so for GitHub's logs ask them directly. You can also complain to your data protection authority (in Italy, the <a href="https://www.garanteprivacy.it/">Garante</a>). Updated 27 December 2026.</p>`,
+};
+const TESTI = {
+  it: { compila: (x) => (x ? `Scrive nel modulo: «${x}»` : "Compila il modulo, senza scrivere niente."), risponde: (x) => `Risponde: «${x}»`, scelta: (n, x) => `Risponde ${n}: ${x}.`, email: "Riceve l'email", attivita: "Passa al commerciale:", punti: (n) => `Ora ha ${n} punti: non bastano, si continua.`, stop: "Non riceverà altre email.",
+    stato: { CONNECTED: "Il commerciale lo ha sentito: va avanti.", OPEN_DEAL: "Il commerciale ha aperto una trattativa.", BAD_TIMING: "Il commerciale lo restituisce: non è il momento." }, a: (x) => `Email a ${x}`, compito: "Attività in HubSpot, per il commerciale",
+    dove: { quando: "Domanda 1 di 3", decide: "Domanda 2 di 3", passo: "Domanda 3 di 3", stop: "Fermato", fine: "Finito", NEW: "Al commerciale", si: "Accettato", no: "Restituito" }, vuoti: (n) => (n === 1 ? ", dopo un giorno senza novità" : `, dopo ${n} giorni senza novità`), finito: (c, e, t) => `. Fine: ${c} contatti, ${e} email, ${t} passati al commerciale.`,
+    chi: "Chi è, al massimo 50", cosa: "Che cosa ha detto, al massimo 55", misura: " (qui da 25 a 1000 persone)", passa: (n) => `${n} punti: passa al commerciale.`, aspetta: (n) => `${n} punti: non bastano, riceve la prossima email.`, zero: "Le informazioni su di lui non sono quelle che cerchiamo: non riceve email.", lingua: "it-IT" },
+  en: { compila: (x) => (x ? `Writes in the form: “${x}”` : "Fills in the form, without writing anything."), risponde: (x) => `Replies: “${x}”`, scelta: (n, x) => `Replies ${n}: ${x}.`, email: "Gets the email", attivita: "Goes to sales:", punti: (n) => `Now has ${n} points: not enough, it goes on.`, stop: "Will get no more emails.",
+    stato: { CONNECTED: "Sales has spoken to them: it goes ahead.", OPEN_DEAL: "Sales has opened a deal.", BAD_TIMING: "Sales returns the contact: not the right moment." }, a: (x) => `Email to ${x}`, compito: "Task in HubSpot, for sales",
+    dove: { quando: "Question 1 of 3", decide: "Question 2 of 3", passo: "Question 3 of 3", stop: "Stopped", fine: "Finished", NEW: "With sales", si: "Accepted", no: "Returned" }, vuoti: (n) => (n === 1 ? ", after a day with no news" : `, after ${n} days with no news`), finito: (c, e, t) => `. The end: ${c} contacts, ${e} emails, ${t} passed to sales.`,
+    chi: "Who they are, 50 at most", cosa: "What they said, 55 at most", misura: " (here from 25 to 1000 people)", passa: (n) => `${n} points: goes to sales.`, aspetta: (n) => `${n} points: not enough, gets the next email.`, zero: "What we know about them is not what we look for: gets no emails.", lingua: "en-GB" },
+};
+const ULTIMO = 17, T = () => TESTI[LANG], tr = (s) => (LANG === "it" ? s : inInglese(s)), nomeDi = (c) => `${c.firstname} ${c.lastname}`, senzaPunti = (s) => tr(String(s || "").replace(/^\d+ punti: /, ""));
+const COLORE = { quando: "controlla", decide: "controlla", passo: "controlla", stop: "ferma", fine: "nota", NEW: "invia", si: "invia", no: "ferma" }, doveSta = (c) => (c.percorso !== "vendite" ? c.percorso : CHIUSI.includes(c.hs_lead_status) ? "no" : ACCETTATI.includes(c.hs_lead_status) ? "si" : "NEW");
+let m, dal = 0, vuoti = 0, letto = null;
+function avanza() { dal = m.diario.length; vuoti = -1; do { m.avanti(); vuoti++; } while (m.diario.length === dal && m.n < ULTIMO); letto = null; }
+function capo() { m = mondo(undefined, undefined, RISPOSTE_AI); avanza(); }
+// una riga di quello che è successo oggi. Email e attività si aprono con un clic
+function riga(d) {
+  const t = T(), apri = (x) => { const b = el("button", { className: "leggi", type: "button" }, x); b.dataset.n = m.diario.indexOf(d); b.setAttribute("aria-pressed", String(letto === d)); b.onclick = () => { letto = d; disegnaOggi(); $("foglio").scrollIntoView({ block: "nearest" }); }; return b; };
+  if (d.azione === "compila") return [t.compila(tr(m.contatti.find((c) => c.id === d.c).message))];
+  if (d.azione === "stato") return [t.stato[d.perche]];
+  if (d.azione === "risponde") { const q = DOMANDE.find((x) => x.id === d.domanda); return [/^[123]$/.test(d.perche) ? t.scelta(d.perche, tr(q.scelte[d.perche - 1])) : t.risponde(tr(d.perche))]; }
+  if (d.email?.testo) return [t.email + " ", apri(LANG === "it" ? `«${d.email.oggetto}»` : `“${tr(d.email.oggetto)}”`)];
+  if (d.compito) return [t.attivita + " ", apri(senzaPunti(d.perche))];
+  if (d.azione === "disiscrivi") return [t.stop];
+  return [d.perche && ["stop", "fine"].includes(m.contatti.find((c) => c.id === d.c).percorso) ? tr(d.perche) + "." : t.punti(d.punti)];
+}
+function disegnaOggi() {
+  const t = T(), oggi = m.diario.slice(dal), chi = [...new Set(oggi.map((d) => d.c))].map((id) => m.contatti.find((c) => c.id === id)), g = new Date(m.oggi + "T12:00:00").toLocaleDateString(t.lingua, { weekday: "long", day: "numeric", month: "long" });
+  letto ||= oggi.find((d) => d.compito) || oggi.find((d) => d.email?.testo) || null;
+  $("oggi").textContent = g[0].toUpperCase() + g.slice(1) + (vuoti > 0 ? t.vuoti(vuoti) : "") + (m.n === ULTIMO ? t.finito(m.contatti.filter((c) => c.percorso).length, m.diario.filter((d) => d.email?.testo).length, m.diario.filter((d) => d.compito).length) : "");
+  $("avanti").disabled = $("fine").disabled = m.n === ULTIMO;
+  $("eventi").replaceChildren(...chi.map((c) => el("li", {}, el("b", {}, nomeDi(c)), c.company ? ", " + tr(c.company) : "", ...oggi.filter((d) => d.c === c.id).map((d) => el("p", {}, ...riga(d))))));
+  $("foglio").hidden = !letto; if (letto) { const c = m.contatti.find((x) => x.id === letto.c), x = letto.compito || letto.email; $("f-testa").replaceChildren(letto.compito ? t.compito : t.a(nomeDi(c)), el("br"), el("b", {}, tr(x.oggetto))); $("f-testo").textContent = tr(x.testo); }
+  $("contatti").replaceChildren(...m.contatti.filter((c) => c.percorso).map((c) => el("tr", { className: chi.includes(c) ? "oggi" : "" }, el("td", {}, nomeDi(c), el("small", {}, [c.jobtitle, c.company].filter(Boolean).map(tr).join(", "))), el("td", {}, tr(c.percorso_fonte)), el("td", { className: "num" }, c.percorso_punti), el("td", {}, el("span", { className: "tag " + COLORE[doveSta(c)] }, t.dove[doveSta(c)])), el("td", {}, senzaPunti(c.percorso_perche)))));
+}
+// il lunedì dopo le quattro settimane, sempre uguale
+const DOPO = mondo(undefined, undefined, RISPOSTE_AI); for (let i = 0; i <= ULTIMO; i++) DOPO.avanti(); const CONTO = lunedi(DOPO.contatti, "2026-12-28T08:00:00+01:00");
+function somma() { const v = [...document.querySelectorAll("#punti input:checked")].map((x) => x.value), n = v.reduce((s, k) => s + PUNTI[k][0], 0), t = T(); $("somma").textContent = !v.some((k) => CHI_E.includes(k)) ? t.zero : n >= SOGLIA ? t.passa(n) : t.aspetta(n); }
+function disegna() {
+  const t = T(), scelti = new Set([...document.querySelectorAll("#punti input:checked")].map((x) => x.value)); if (!$("p-chi").children.length) CHI_E.forEach((k) => scelti.add(k));
+  $("righe").replaceChildren(...CONTO.righe.map((x) => el("tr", {}, el("th", { scope: "row" }, tr(x.fonte)), ...[x.arrivati, x.passati, x.accettati, x.restituiti].map((n) => el("td", { className: "num" }, n)))));
+  $("frasi").replaceChildren(...CONTO.frasi.map((f) => el("li", {}, tr(f))));
+  for (const [dove, titolo, voci] of [["p-chi", t.chi, CHI_E], ["p-cosa", t.cosa, Object.keys(PUNTI).filter((k) => !CHI_E.includes(k))]]) $(dove).replaceChildren(el("legend", {}, titolo), ...voci.map((k) => { const x = el("input", { type: "checkbox", value: k, checked: scelti.has(k) }); x.onchange = () => { const altro = { presto: "anno", anno: "presto" }[k]; if (altro && x.checked) document.querySelector(`#punti input[value=${altro}]`).checked = false; somma(); }; return el("label", {}, x, el("span", {}, tr(PUNTI[k][1]) + (k === "misura" ? t.misura : "")), el("b", {}, PUNTI[k][0])); }));
+  somma(); disegnaOggi();
+}
+$("avanti").onclick = () => { avanza(); disegnaOggi(); }; $("fine").onclick = () => { while (m.n < ULTIMO) avanza(); disegnaOggi(); }; $("capo").onclick = () => { capo(); disegnaOggi(); };
+capo(); avvia(EN, disegna);
+</script>
+</body>
+</html>
