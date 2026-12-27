@@ -28,8 +28,8 @@ test("chi chiede un prezzo o un appuntamento va subito a una persona, anche senz
   assert.deepEqual([d.campi.lifecyclestage, d.campi.hs_lead_status], ["marketingqualifiedlead", "NEW"]);
 });
 test("un link scritto da uno sconosciuto non si apre mai con un clic, nemmeno dentro la frase citata o con la punteggiatura attaccata", () => {
-  const d = R.decidi(c({ company: "male.example", message: "Mi mandate un preventivo? Dettagli su male.example, (www.male.example) e https://male.example/a." }), { ...SI, ai: '{"chiede":"un preventivo? Dettagli su male.example, (www.male.example)"}' }, LUNEDI);
-  assert.ok(!/\w\.example/.test(d.compito.testo + d.compito.oggetto + d.campi.percorso_perche), d.compito.testo); assert.match(d.perche, /male\[\.\]example,/);
+  const d = R.decidi(c({ company: "male.example", message: "Mi mandate un preventivo? Dettagli su male.example, (www.male.example) e https://male.example/a. male.xn--p1ai/x 203.0.113.5/x, 1.500 pezzi" }), { ...SI, ai: '{"chiede":"un preventivo? Dettagli su male.example, (www.male.example)"}' }, LUNEDI);
+  assert.ok(!/\w\.example/.test(d.compito.testo + d.compito.oggetto + d.campi.percorso_perche), d.compito.testo); assert.match(d.perche, /male\[\.\]example,/); assert.match(d.compito.testo, /male\[\.\]xn--p1ai\/x 203\[\.\]0\[\.\]113\[\.\]5\/x, 1\.500 pezzi/);
 });
 test("quello che ha già scritto non si chiede di nuovo, e l'AI deve averlo copiato parola per parola", () => {
   const ai = '{"chiede":"","quando":"entro giugno"}', quando = (message) => R.decidi(c({ message, numemployees: "" }), { ...SI, ai }, LUNEDI);
@@ -39,7 +39,7 @@ test("quello che ha già scritto non si chiede di nuovo, e l'AI deve averlo copi
 });
 test("i mesi li contano le regole", () => {
   const m = (f) => R.mesiDa(f, "2026-12-14");
-  assert.deepEqual([m("entro marzo"), m("a dicembre"), m("in June 2028"), m("tra due mesi"), m("entro 2 settimane"), m("entro un anno"), m("il prima possibile"), m("dopo l'estate"), m("nel primo trimestre"), m("nel 2028"), m("a marzo 2024"), m("con calma")], [3, 0, 18, 2, 0.5, 12, 0, 6, 1, 13, null, null]);
+  assert.deepEqual([m("entro marzo"), m("a dicembre"), m("in June 2028"), m("tra due mesi"), m("entro 2 settimane"), m("entro un anno"), m("il prima possibile"), m("dopo l'estate"), m("nel primo trimestre"), m("nel 2028"), m("a marzo 2024"), m("con calma"), m("la settimana prossima")], [3, 0, 18, 2, 0.5, 12, 0, 6, 1, 13, null, null, null]);
 });
 test("non riceve email chi non ha dato il permesso, ha detto basta, ha un indirizzo che non riceve o non è un possibile cliente", () => {
   for (const [altro, extra, motivo] of [[{}, { consenso: "NOT_SPECIFIED" }, /permesso/], [{}, { consenso: "UNSUBSCRIBED" }, /non vuole/], [{ hs_email_optout: "true" }, SI, /non vuole/], [{ hs_email_bounce: "1" }, SI, /non riceve/], [{ email: "s@gmail.com", jobtitle: "Studentessa", numemployees: "" }, SI, /né l'indirizzo/]]) {
@@ -75,7 +75,7 @@ test("le risposte: un numero aggiorna i punti, parole o richieste vanno a una pe
   const r = (testo, altro, m) => R.rispondi(risposta(testo, m), nelPercorso(altro), LUNEDI);
   const uno = r("1"); assert.deepEqual([uno.azione, uno.campi.percorso_risposte, uno.campi.percorso_punti], ["commerciale", "Quando: entro tre mesi", "80"]);
   assert.equal(r("1", { numemployees: "", jobtitle: "" }).azione, "segna", "40 punti: si continua"); assert.equal(r("2. Più avanti, entro un anno").campi.percorso_punti, "55"); assert.equal(r("3, grazie").perche, "per ora si informa");
-  const parole = r("2 persone e 30 sedie, vedi male.example/x"); assert.equal(parole.azione, "commerciale"); assert.match(parole.compito.testo, /> 2 persone e 30 sedie, vedi male\[\.\]example\/x/); assert.ok(!/non è confermato/.test(parole.compito.testo)); const falsa = r("1", {}, { verificato: false }); assert.deepEqual([falsa.azione, falsa.campi.percorso_punti, falsa.campi.percorso_risposte], ["commerciale", "50", ""], "un mittente non confermato non cambia i punti"); assert.match(falsa.compito.testo, /> 1\n> \(non è confermato/);
+  const parole = r("2 persone e 30 sedie, vedi male.example/x"); assert.equal(parole.azione, "commerciale"); assert.match(parole.compito.testo, /> 2 persone e 30 sedie, vedi male\[\.\]example\/x/); assert.ok(!/non è confermato/.test(parole.compito.testo)); const falsa = r("1", {}, { verificato: false }); assert.deepEqual([falsa.azione, Object.keys(falsa.campi), falsa.campi.percorso], ["commerciale", ["percorso", "percorso_perche"], "stop"], "un mittente non confermato ferma le email e basta"); assert.match(falsa.compito.testo, /> 1\n> \(non è confermato/);
   for (const x of ["STOP", "stop grazie", "Basta!", "unsubscribe", "Non scrivetemi più"]) assert.equal(r(x).azione, "disiscrivi", x); assert.equal(r("Stoppiamo tutto fino a maggio").azione, "commerciale");
   assert.equal(r("2", { percorso: "passo" }).perche, "vuole un'idea del prezzo"); assert.equal(r("3", { percorso: "passo" }).campi.percorso, "fine"); assert.equal(r("1", {}, { automatica: true }), null); assert.equal(R.rispondi(risposta("1"), undefined, LUNEDI), null);
   assert.ok(!("percorso_dal" in r("3", { recent_conversion_date: "2026-12-14T08:59:00Z" }).campi), "un modulo appena arrivato non va perso");
