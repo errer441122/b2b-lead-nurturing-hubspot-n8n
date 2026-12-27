@@ -19,13 +19,15 @@ Basta un account gratuito. **Non è ancora stato provato su un account vero**, s
 ## Provarlo su un account vero, con contatti inventati
 
 ```bash
-docker run --rm -it -v "$PWD:/repo" --entrypoint node n8nio/n8n:2.48.7 /repo/tests/n8n.mjs --vero
+docker run --rm -it -v "${PWD}:/repo" --entrypoint node n8nio/n8n:2.48.7 /repo/tests/n8n.mjs --vero
 ```
 
-Chiede la chiave, crea i dodici contatti della pagina e fa passare quattro settimane, controllando ogni giorno che in HubSpot ci sia quello che dice la pagina. La posta resta finta: **non parte nessuna email.** I contatti restano in HubSpot con le loro attività. Se lo rilanci chiede prima di cancellarli.
+Chiede la chiave, compila il modulo per i dodici contatti della pagina e fa passare quattro settimane, controllando ogni giorno che in HubSpot ci sia quello che dice la pagina. Calcola un quarto d'ora. **Non parte nessuna email:** la posta è finta, e l'AI ripete le risposte già registrate.
 
-- L'account gratuito ammette 10 campi personalizzati. Se non c'è posto, il programma dice quali hai già.
-- HubSpot può creare da solo le aziende dai domini degli indirizzi, che sono tutti `example.com`.
+- **Usa un account di prova.** Se nel percorso ci sono persone vere, si ferma prima di toccarle.
+- **I contatti restano in HubSpot** con le loro attività. Se lo rilanci chiede prima di cancellarli.
+- **Gli indirizzi finiscono in `localtest.me`,** che porta al computer di chi lo usa: dietro non c'è la casella di nessuno. Con un dominio che non esiste [HubSpot rifiuta il modulo](https://community.hubspot.com/t/inconsistent-email-validation-using-forms-api/11742).
+- **L'account gratuito ammette 10 campi personalizzati.** Se non c'è posto, il programma dice quali hai già.
 
 ## Se qualcosa si rompe
 

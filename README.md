@@ -116,7 +116,7 @@ flowchart LR
 
 ```bash
 node --test tests/*.test.mjs     # le regole e la pagina, 18 prove
-docker run --rm --network none -v "$PWD:/repo:ro" --entrypoint node n8nio/n8n:2.48.7 /repo/tests/n8n.mjs   # dentro n8n vero, 13 prove
+docker run --rm --network none -v "${PWD}:/repo:ro" --entrypoint node n8nio/n8n:2.48.7 /repo/tests/n8n.mjs   # dentro n8n vero, 13 prove
 node ai/prova.mjs                # rifà il conto sulle risposte dell'AI
 ```
 

@@ -1,5 +1,5 @@
 // Fa girare il workflow vero dentro n8n per quattro settimane, un giorno lavorativo alla volta, e controlla che in HubSpot succeda esattamente quello che mostra la pagina.
-//   docker run --rm --network none -v "$PWD:/repo:ro" --entrypoint node n8nio/n8n:2.48.7 /repo/tests/n8n.mjs
+//   docker run --rm --network none -v "${PWD}:/repo:ro" --entrypoint node n8nio/n8n:2.48.7 /repo/tests/n8n.mjs
 // Aggiungendo «settimane» o «guasti» fa solo quella metà: sono indipendenti e si possono lanciare insieme.
 // Con --vero usa il tuo HubSpot al posto di quello finto: vedi hubspot/README.md. La posta resta finta e dentro il contenitore, quindi non parte nessuna email.
 import assert from "node:assert/strict";
