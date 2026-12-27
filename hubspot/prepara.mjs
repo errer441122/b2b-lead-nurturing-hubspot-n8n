@@ -21,6 +21,7 @@ export const cliente = (chiave, base = "https://api.hubapi.com") => async (metod
   }
 };
 
+const STILE = { fontFamily: "arial, helvetica, sans-serif", backgroundWidth: "100%", labelTextColor: "#1f2937", labelTextSize: "14px", helpTextColor: "#4b5563", helpTextSize: "12px", legalConsentTextColor: "#1f2937", legalConsentTextSize: "13px", submitColor: "#144f8c", submitFontColor: "#ffffff", submitAlignment: "left", submitSize: "14px" };
 const campo = (name, label, fieldType, altro = {}) => ({ objectTypeId: "0-1", name, label, hidden: false, required: false, fieldType, dependentFields: [], ...altro });
 const scelte = (v) => ({ defaultValues: [], options: v.map(([value, label], displayOrder) => ({ value, label, displayOrder })) });
 const gruppo = (...fields) => ({ groupType: "default_group", richTextType: "text", fields });
@@ -34,8 +35,8 @@ function modulo(iscrizione) {
       gruppo(campo("message", "Che cosa vi serve?", "multi_line_text")),
       // nascosti: HubSpot li riempie dall'indirizzo della pagina, per esempio /guida?utm_source=linkedin&hs_language=en
       gruppo(campo("utm_source", "UTM source", "single_line_text", { hidden: true }), campo("utm_campaign", "UTM campaign", "single_line_text", { hidden: true }), campo("hs_language", "Lingua", "dropdown", { hidden: true, ...scelte([["it", "Italiano"], ["en", "English"]]) }))],
-    configuration: { language: "it", cloneable: true, editable: true, archivable: true, recaptchaEnabled: false, notifyContactOwner: false, notifyRecipients: [], createNewContactForNewEmail: true, prePopulateKnownValues: false, allowLinkToResetKnownValues: false, postSubmitAction: { type: "thank_you", value: "Grazie. Vi rispondiamo per email." } },
-    displayOptions: { renderRawHtml: false, theme: "default_style", submitButtonText: "Invia" },
+    configuration: { language: "it", cloneable: true, editable: true, archivable: true, recaptchaEnabled: false, notifyContactOwner: false, notifyRecipients: [], createNewContactForNewEmail: true, lifecycleStages: [], prePopulateKnownValues: false, allowLinkToResetKnownValues: false, postSubmitAction: { type: "thank_you", value: "Grazie. Vi rispondiamo per email." } },
+    displayOptions: { renderRawHtml: false, theme: "default_style", submitButtonText: "Invia", style: STILE },
     legalConsentOptions: { type: "explicit_consent_to_process", privacyText: "Usiamo questi dati solo per rispondere alla vostra richiesta.", consentToProcessText: "Per rispondervi dobbiamo conservare i dati che scrivete qui.", consentToProcessCheckboxLabel: TRATTAMENTO, consentToProcessFooterText: "", communicationConsentText: "Le email si fermano quando volete: basta rispondere STOP.", communicationsCheckboxes: [{ subscriptionTypeId: iscrizione, label: PERMESSO, required: false }] } };
 }
 

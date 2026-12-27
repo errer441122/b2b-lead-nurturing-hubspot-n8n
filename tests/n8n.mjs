@@ -36,7 +36,7 @@ let diario = "";
 const n8n = (...a) => { const p = spawn("n8n", a, { env: { ...process.env, N8N_DIAGNOSTICS_ENABLED: "false", N8N_VERSION_NOTIFICATIONS_ENABLED: "false", N8N_TEMPLATES_ENABLED: "false", N8N_ENCRYPTION_KEY: "prova", N8N_LOG_LEVEL: "warn" } }); for (const u of [p.stdout, p.stderr]) u.on("data", (b) => (diario += b)); p.finito = new Promise((f) => p.on("close", f)); return p; };
 for (const c of [["import:credentials", `--input=${casa}/c.json`], ["import:workflow", "--separate", `--input=${casa}/f`], ["publish:workflow", "--id=percorso"]]) assert.equal(await n8n(...c).finito, 0, diario.slice(-1500));
 const server = n8n("start"), G = "http://127.0.0.1:5678/webhook/";
-const aspetta = async (cosa, f, s = 90) => { for (let i = 0; i < s * (VERO ? 1 : 10); i++) { if (await f()) return; await pausa(VERO ? 1000 : 100); } throw new Error(`${cosa}: non è successo in ${s} secondi\n${diario.slice(-800)}`); };
+const aspetta = async (cosa, f, s = 90) => { for (let i = 0; i < s * (VERO ? 1 : 10); i++) { if (await f()) return; await pausa(VERO ? 1000 : 100); } throw new Error(`${cosa.call ? cosa() : cosa}: non è successo in ${s} secondi\n${diario.slice(-800)}`); };
 await aspetta("n8n acceso", async () => { try { return /not registered for GET/.test(await (await fetch(G + "giro")).text()); } catch { return false; } });
 
 const premi = async (quale, corpo) => (await fetch(G + quale, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) })).text(), giro = (adesso, altro) => premi("giro", { adesso, ...altro });
@@ -50,25 +50,38 @@ const prova = async (nome, f) => { if (saltate) return; fatte++; try { H.guasto 
 
 // ---------- quattro settimane. Sull'account vero si parte da tre settimane e mezzo fa: HubSpot accetta moduli con una data passata, ma non più vecchia di un mese
 const lunediScorso = (d) => { d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 21); return d.toISOString().slice(0, 10); };
-const m = mondo(undefined, VERO ? lunediScorso(new Date()) : INIZIO, RISPOSTE_AI), TUTTI = CONTATTI.map((c) => c.email); let compilati = 0;
+// e con indirizzi nuovi ogni volta, perché chi ha detto STOP resta cancellato per sempre. Il dominio deve esistere, altrimenti HubSpot non crea il contatto:
+// localtest.me porta al computer di chi lo usa, quindi dietro non c'è la casella di nessuno
+const sigla = new Date().toISOString().replace(/\D/g, "").slice(4, 12), GENTE = VERO ? CONTATTI.map((c) => ({ ...c, email: c.email.replace("example.com", `${sigla}.localtest.me`).replace("@gmail.com", `_${sigla}@gmail.com`) })) : CONTATTI;
+const m = mondo(GENTE, VERO ? lunediScorso(new Date()) : INIZIO, RISPOSTE_AI), TUTTI = GENTE.map((c) => c.email); let compilati = 0;
 // HubSpot ci mette qualche secondo a mostrare un modulo o una modifica anche nella ricerca: si aspetta che lettura e ricerca dicano la stessa cosa
-const allineato = (arrivi = {}) => aspetta("HubSpot aggiornato", async () => { const a = await leggi(TUTTI), b = await cercati(TUTTI); return Object.entries(arrivi).every(([e, q]) => Date.parse(a.find((x) => x.email === e)?.recent_conversion_date || 0) === Date.parse(q)) && a.length === b.length && a.every((x) => String(vista(x)) === String(vista(b.find((y) => y.id === x.id)))); }, 120);
+const allineato = (arrivi = []) => { let manca = ""; return aspetta(() => manca, async () => {
+  const a = await leggi(TUTTI), b = await cercati(TUTTI);
+  for (const c of arrivi) {
+    const x = a.find((y) => y.email === c.email); if (!x) return void (manca = `HubSpot ha accettato il modulo di ${c.firstname} ma non ha creato il contatto`);
+    if (Date.parse(x.recent_conversion_date || 0) !== Date.parse(c.recent_conversion_date) || x.num_conversion_events !== c.num_conversion_events) return void (manca = `${c.firstname}: HubSpot dice ${x.num_conversion_events} moduli, l'ultimo ${x.recent_conversion_date}, invece di ${c.num_conversion_events}, ${c.recent_conversion_date}`);
+    if (!c.senzaPermesso && !(await chiama("GET", `/communication-preferences/2026-09/statuses/${encodeURIComponent(c.email)}?channel=EMAIL`))?.results?.some((s) => String(s.subscriptionId) === iscrizione && s.status === "SUBSCRIBED")) return void (manca = `il permesso di ${c.firstname} non risulta in HubSpot`);
+  }
+  manca = "la ricerca di HubSpot non è aggiornata"; return a.length === b.length && a.every((x) => String(vista(x)) === String(vista(b.find((y) => y.id === x.id))));
+}, 120); };
 if (VERO) {
-  const vecchi = await leggi(TUTTI);
+  const trova = async (...filtro) => (await chiama("POST", `${OGGETTI}/contacts/search`, { filterGroups: [{ filters: [Object.fromEntries(["propertyName", "operator", "values"].map((k, i) => [k, filtro[i]]))] }], properties: ["email"], limit: 200 })).results, inventato = (c) => /[._]\d{8}(\.localtest\.me|@gmail\.com)$/.test(c.properties.email || "");
+  if (!(await trova("percorso", "HAS_PROPERTY")).every(inventato)) { console.log("In questo HubSpot ci sono persone vere nel percorso: fai la prova in un altro account."); process.exit(1); }
+  const vecchi = (await trova("lastname", "IN", CONTATTI.map((c) => c.lastname.toLowerCase()))).filter(inventato);
   if (vecchi.length) {
-    if (!/^s/i.test(await chiedi(`In HubSpot ci sono già ${vecchi.length} dei 12 contatti inventati di questa prova, da una volta precedente. Li cancello con le loro attività e ricomincio? (s/n) `))) process.exit(1);
+    if (!/^s/i.test(await chiedi(`In HubSpot ci sono ${vecchi.length} contatti inventati da una prova precedente. Li cancello con le loro attività e ricomincio? (s/n) `))) process.exit(1);
     for (const c of vecchi) { for (const x of (await chiama("GET", `${OGGETTI}/contacts/${c.id}?associations=tasks`)).associations?.tasks?.results || []) await chiama("DELETE", `${OGGETTI}/tasks/${x.id}`); await chiama("DELETE", `${OGGETTI}/contacts/${c.id}`); }
-    await aspetta("contatti cancellati", async () => !(await cercati(TUTTI)).length, 120);
+    await aspetta("contatti cancellati", async () => !(await cercati(vecchi.map((c) => c.properties.email))).length, 120);
   }
 }
 await prova("quattro settimane: ogni giorno HubSpot, email e compiti sono quelli della pagina", async () => {
-  for (const { email, firstname, lastname, company, lifecyclestage } of CONTATTI.filter((c) => c.lifecyclestage)) await chiama("POST", `${OGGETTI}/contacts`, { properties: { email, firstname, lastname, company, lifecyclestage, hs_legal_basis: "Legitimate interest – existing customer" } });
+  for (const { email, firstname, lastname, company, lifecyclestage } of GENTE.filter((c) => c.lifecyclestage)) await chiama("POST", `${OGGETTI}/contacts`, { properties: { email, firstname, lastname, company, lifecyclestage, hs_legal_basis: "Freely given consent from contact" } });
   await allineato();
   for (let n = 0; n < 18; n++) {
     const prima = m.diario.length; m.avanti(); P.length = 0;
-    const oggi = m.oggi, ora = (h) => `${oggi}T${h}:00+01:00`, ci = await leggi(TUTTI), arrivi = {}, previsti = m.diario.slice(prima);
-    for (const e of succede(CONTATTI.map((c) => ({ ...c, ...ci.find((x) => x.email === c.email) })), n, oggi, R)) {
-      if (e.tipo === "compila") { await chiama("POST", modulo, compilato(e.c, ora("09:10"), iscrizione)); arrivi[e.c.email] = ora("09:10"); compilati++; }
+    const oggi = m.oggi, ora = (h) => `${oggi}T${h}:00+01:00`, ci = await leggi(TUTTI), arrivi = [], previsti = m.diario.slice(prima);
+    for (const e of succede(GENTE.map((c) => ({ ...c, ...ci.find((x) => x.email === c.email) })), n, oggi, R)) {
+      if (e.tipo === "compila") { await chiama("POST", modulo, compilato(e.c, ora("09:10"), iscrizione)); arrivi.push(m.contatti.find((c) => c.email === e.c.email)); compilati++; }
       if (e.tipo === "commerciale") await chiama("PATCH", `${OGGETTI}/contacts/${e.c.id}`, { properties: { hs_lead_status: e.stato } });
       if (e.tipo === "risponde") {
         const attesi = R.rispondi({ email: e.c.email, testo: e.testo, verificato: true, automatica: false }, e.c, ora("09:20")).campi; casella.consegna(lettera(e.c, `${e.testo}\n\nIl giorno ${oggi} Laura Bassi <laura@nostra-azienda.example> ha scritto:\n> 1  Entro tre mesi`, ora("09:20")));
@@ -79,7 +92,7 @@ await prova("quattro settimane: ogni giorno HubSpot, email e compiti sono quelli
     const veri = await leggi(TUTTI);
     for (const c of m.contatti.filter((x) => x.recent_conversion_date)) assert.deepEqual(vista(veri.find((x) => x.email === c.email)), vista(c), `${oggi}, ${c.firstname}`);
     assert.deepEqual(P.map((e) => [e.a, e.oggetto, e.testo.trim()]), previsti.filter((d) => d.email?.testo).map((d) => [d.email.a, d.email.oggetto, d.email.testo]), `${oggi}, email`);
-    console.log("   ", oggi, `${Object.keys(arrivi).length} moduli, ${P.length} email, ${previsti.filter((d) => d.compito).length} al commerciale`);
+    console.log("   ", oggi, `${arrivi.length} moduli, ${P.length} email, ${previsti.filter((d) => d.compito).length} al commerciale`);
   }
 });
 await prova("ogni contatto passato ha il suo compito, uno solo, con il motivo", async () => {
@@ -95,7 +108,7 @@ await prova("il lunedì il marketing riceve il conto per campagna", async () => 
 });
 if (VERO) {
   const conto = { fatta_il: new Date().toISOString().slice(0, 10), giorni_lavorativi: 18, contatti_inventati: TUTTI.length, moduli_compilati: compilati, email_scritte: m.diario.filter((d) => d.email?.testo).length, compiti_creati: m.diario.filter((d) => d.compito).length, prove_riuscite: `${fatte - falliti} su ${fatte}` };
-  writeFileSync(new URL("../hubspot/risultato.json", import.meta.url), JSON.stringify(conto, null, 2) + "\n"); console.log(conto, falliti ? "Non è andata: guarda la riga NO qui sopra." : "FINITO. I contatti restano in HubSpot: si riconoscono dall'azienda «Azienda …» e dagli indirizzi example.com.");
+  writeFileSync(new URL("../hubspot/risultato.json", import.meta.url), JSON.stringify(conto, null, 2) + "\n"); console.log(conto, falliti ? "Non è andata: guarda la riga NO qui sopra." : "FINITO. I contatti restano in HubSpot: si riconoscono dagli indirizzi localtest.me.");
   server.kill(); process.exit(falliti ? 1 : 0);
 }
 

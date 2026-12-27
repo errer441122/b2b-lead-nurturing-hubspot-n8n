@@ -119,7 +119,8 @@ const nelPercorso = (adesso) => cerca([[["percorso", "HAS_PROPERTY"], ["percorso
 // ha compilato il nostro modulo dopo l'ultima volta che l'abbiamo guardato
 const haScritto = (c) => String(c.recent_conversion_event_name || "").includes(MODULO) && ms(c.recent_conversion_date) > ms(c.percorso_dal);
 const attesaFinita = (c, adesso) => c.percorso in ATTESE && lavorativi(c.percorso_dal, adesso) >= (rileggi(c.percorso_risposte).quando === 2 ? CALMA : ATTESE[c.percorso]);
-const daGuardare = (c, adesso) => haScritto(c) || (inOrario(adesso) && attesaFinita(c, adesso));
+// HubSpot registra prima il contatto e poi il permesso: un modulo arrivato da meno di due minuti si guarda al giro dopo
+const daGuardare = (c, adesso) => (haScritto(c) && ms(adesso) - ms(c.recent_conversion_date) >= 12e4) || (inOrario(adesso) && attesaFinita(c, adesso));
 
 // ---------- la decisione. Restituisce { azione, campi da scrivere in HubSpot, email o compito } oppure null se non c'è niente da fare
 const lingua = (c) => (/^en/i.test(c.hs_language || "") ? "en" : "it");
@@ -141,7 +142,8 @@ const fonte = (c) => (c.utm_source ? [c.utm_source, c.utm_campaign].filter(Boole
 const passaggio = (c) => ({ percorso: "vendite", ...(["", "subscriber", "lead"].includes(c.lifecyclestage || "") ? { lifecyclestage: "marketingqualifiedlead" } : {}), ...(c.hs_lead_status && !CHIUSI.includes(c.hs_lead_status) ? {} : { hs_lead_status: "NEW" }) });
 
 function decidi(c, { consenso, colleghi = [], ai = "", mittente = "" }, adesso) {
-  const nuovo = haScritto(c); if (!nuovo && !daGuardare(c, adesso)) return null;
+  if (!daGuardare(c, adesso)) return null;
+  const nuovo = haScritto(c);
   const r = rileggi(c.percorso_risposte), letto = nuovo ? leggiMessaggio(c.message, ai, giorno(adesso)) : { chiede: "" };
   if (letto.quando !== undefined && !("quando" in r)) r.quando = letto.quando;
   const v = valuta(c, r), altri = colleghi.filter((x) => x.id !== c.id), suo = seguito(c), collega = altri.find(seguito), no = vietato(c, consenso);

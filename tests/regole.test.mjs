@@ -62,6 +62,7 @@ test("fra un'email e l'altra passano giorni lavorativi, in orario d'ufficio, e l
 });
 test("lo stesso modulo non si lavora due volte; chi torna guadagna punti, non altre email", () => {
   const primo = R.decidi(c(), SI, LUNEDI), dopo = { ...c(), ...primo.campi }; assert.equal(R.decidi(dopo, SI, "2026-12-14T10:15:00+01:00"), null);
+  assert.equal(R.decidi(c({ recent_conversion_date: "2026-12-14T08:59:00Z" }), SI, LUNEDI), null, "appena arrivato: il permesso potrebbe non esserci ancora");
   const torna = { ...dopo, recent_conversion_date: "2026-12-15T08:00:00Z", num_conversion_events: "2" }, d = R.decidi(torna, SI, "2026-12-15T10:00:00+01:00"); assert.equal(d.azione, "commerciale"); assert.equal(d.campi.percorso_punti, "60"); assert.match(d.compito.testo, /Ultima email nostra: «Quando vorreste iniziare\?»/);
   assert.ok(!/email nostra/.test(R.decidi({ ...torna, percorso: "fine" }, SI, "2026-12-15T10:00:00+01:00").compito.testo), "quando non si sa qual è l'ultima non si dice niente");
   const debole = R.decidi({ ...torna, jobtitle: "" }, SI, "2026-12-15T10:00:00+01:00"); assert.deepEqual([debole.azione, debole.campi.percorso, debole.email], ["segna", "quando", undefined]);
