@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { fintoHubspot } from "./finto-hubspot.mjs";
 import { cliente, prepara } from "../hubspot/prepara.mjs";
 const carica = createRequire(import.meta.url), R = carica("../docs/regole.js"), { mondo } = carica("../docs/simula.js"), { inInglese } = carica("../docs/inglese.js"), { RISPOSTE_AI } = carica("../docs/risposte-ai.js");
-const leggi = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), pagina = leggi("../docs/index.html"), README = leggi("../README.md");
+const leggi = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), pagina = leggi("../docs/index.html"), README = leggi("../README.it.md"), INGLESE = leggi("../README.md");
 
 test("i numeri dell'AI nella pagina e nel README sono quelli misurati", () => {
   const messaggi = JSON.parse(leggi("../ai/messaggi.json")), { risposte } = JSON.parse(leggi("../ai/risposte.json")), veri = messaggi.filter((m) => m.chiede).length, date = messaggi.filter((m) => "quando" in m).length;
@@ -14,6 +14,7 @@ test("i numeri dell'AI nella pagina e nel README sono quelli misurati", () => {
   for (const [i, su] of [veri, date, messaggi.length - veri].entries()) {
     assert.ok(pagina.includes(`<td>${senza[i]} su ${su}</td><td>${con[i]} su ${su}</td>`) && pagina.includes(`<td>${senza[i]} of ${su}</td><td>${con[i]} of ${su}</td>`), `pagina, riga ${i + 1}`);
     assert.match(README, new RegExp(`\\| ${senza[i]} su ${su} \\| \\**${con[i]} su ${su}\\** \\|`), `README, riga ${i + 1}`);
+    assert.match(INGLESE, new RegExp(`\\| ${senza[i]} of ${su} \\| \\**${con[i]} of ${su}\\** \\|`), `README inglese, riga ${i + 1}`);
   }
 });
 test("nella pagina inglese non resta italiano", () => {
@@ -33,4 +34,5 @@ test("i numeri della prova su HubSpot vero sono quelli della simulazione, e il R
   const conto = JSON.parse(leggi("../hubspot/risultato.json")), m = mondo(undefined, undefined, RISPOSTE_AI); for (let i = 0; i < conto.giorni_lavorativi; i++) m.avanti();
   assert.deepEqual([conto.moduli_compilati, conto.email_scritte, conto.compiti_creati, conto.prove_riuscite], [m.diario.filter((d) => d.azione === "compila").length, m.diario.filter((d) => d.email?.testo).length, m.diario.filter((d) => d.compito).length, "3 su 3"]);
   assert.ok(README.includes(`${conto.moduli_compilati} moduli compilati, ${conto.email_scritte} email scritte, ${conto.compiti_creati} attività create`));
+  assert.ok(INGLESE.includes(`${conto.moduli_compilati} forms filled in, ${conto.email_scritte} emails written, ${conto.compiti_creati} tasks created`));
 });

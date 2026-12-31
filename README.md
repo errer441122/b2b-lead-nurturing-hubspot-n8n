@@ -1,123 +1,123 @@
-# Passa al commerciale solo i contatti pronti, e dice perché
+🇮🇹 [Leggi in italiano](README.it.md)
 
-> **In English:** B2B lead nurturing on free HubSpot. Someone fills in the website form; fixed rules give points for who they are and what they said. Whoever is not ready gets three emails, one question each. Whoever is ready becomes a HubSpot task for sales, with the reason. On Monday marketing gets the accepted contacts by campaign. HubSpot + n8n + a free local AI model. [Try it in English](https://errer441122.github.io/b2b-lead-nurturing-hubspot-n8n/?lang=en).
+# Only contacts who are ready reach sales, with the reason why
 
-**Che cos'è.** Il lavoro tra il modulo del sito e la telefonata del commerciale: punteggio, tre email, passaggio e conto del lunedì. HubSpot gratuito conserva i contatti ma non sa aspettare tra un'email e l'altra: lo fa n8n.
+**What it is.** The work between the website form and the sales call: points, three emails, the hand-off and a Monday count. Free HubSpot stores the contacts but cannot wait between one email and the next: n8n does that.
 
 | | |
 | --- | --- |
-| **Chi lo usa** | il marketing che raccoglie contatti e il commerciale che li chiama |
-| **Che cosa entra** | un modulo di HubSpot, con la campagna da cui arriva la persona |
-| **Che cosa esce** | un'attività in HubSpot con il motivo, e il lunedì il conto per campagna |
-| **Che cosa non è** | una newsletter. Manda al massimo tre email a persona, poi si ferma |
+| **Who uses it** | marketing, who collects contacts, and sales, who calls them |
+| **What goes in** | a HubSpot form, with the campaign the person came from |
+| **What comes out** | a task in HubSpot with the reason, and on Monday a count by campaign |
+| **What it is not** | a newsletter. It sends three emails per person at most, then stops |
 
-**[Provalo nel browser](https://errer441122.github.io/b2b-lead-nurturing-hubspot-n8n/?lang=it)**
+**[Try it in your browser](https://errer441122.github.io/b2b-lead-nurturing-hubspot-n8n/?lang=en)**
 
-[![La pagina: a sinistra che cosa è successo oggi, a destra l'attività che trova il commerciale](assets/pagina.png)](https://errer441122.github.io/b2b-lead-nurturing-hubspot-n8n/?lang=it)
+[![The page: on the left what happened today, on the right the task sales will find](assets/page-en.png)](https://errer441122.github.io/b2b-lead-nurturing-hubspot-n8n/?lang=en)
 
-> **HubSpot è vero, persone e aziende sono inventate.** Il 27 dicembre 2026 le quattro settimane della pagina sono passate su un account HubSpot gratuito: 13 moduli compilati, 10 email scritte, 6 attività create, tutto come previsto ([conteggio](hubspot/risultato.json)). La posta era finta e nessuna email è partita. Nessuna azienda lo ha ancora usato.
+> **HubSpot is real, people and companies are invented.** On 27 December 2026 the four weeks shown on the page ran on a free HubSpot account: 13 forms filled in, 10 emails written, 6 tasks created, all as expected ([count](hubspot/risultato.json)). The mailbox was fake and no email was sent. No company has used it yet.
 
-## Un esempio
+## An example
 
-Nadia arriva da LinkedIn e scarica la guida. Ha 50 punti: il profilo è quello giusto, ma non ha detto che cosa vuole. Riceve una domanda sola:
+Nadia arrives from LinkedIn and downloads the guide. She has 50 points: the right profile, but she has not said what she wants. She gets a single question:
 
 ```text
-Quando vorreste iniziare?
+When would you like to start?
 
-1  Entro tre mesi
-2  Più avanti, entro un anno
-3  Per ora ci stiamo solo informando
+1  Within three months
+2  Later, within a year
+3  We are only looking around for now
 ```
 
-Risponde «1». Il commerciale trova questa attività in HubSpot:
+She answers "1". Sales finds this task in HubSpot (the trial ran in Italian):
 
-![La scheda di Nadia in HubSpot. L'attività «Ha risposto: Nadia Ferri, Azienda Beta» dice perché ora: vuole iniziare entro tre mesi e ha 80 punti, con il motivo di ognuno. Sotto ci sono la sua risposta e la campagna da cui arriva](hubspot/prova-vera.png)
+![Nadia's record in HubSpot. The task says why now: she wants to start within three months and has 80 points, with the reason for each. Below are her answer and the campaign she came from](hubspot/prova-vera.png)
 
-Intanto si era iscritto anche Paolo, un suo collega. Da quel momento non riceve più email: con la sua azienda parla già il commerciale.
+Meanwhile her colleague Paolo had signed up too. From that moment he gets no more emails: sales is already talking to his company.
 
-## Il lunedì, il conto per campagna
+## On Monday, the count by campaign
 
-| Campagna | Arrivati | Al commerciale | Accettati |
+| Campaign | Arrived | Passed to sales | Accepted |
 | --- | --- | --- | --- |
 | Webinar | 3 | 3 | **2** |
 | LinkedIn | **7** | 2 | 1 |
 | Google | 2 | 1 | 1 |
 
-LinkedIn porta più contatti, il webinar ne porta di più buoni. Con numeri così piccoli l'email lo dice: servono a farsi domande, non a spostare il budget.
+LinkedIn brings more contacts, the webinar brings more good ones. With numbers this small the email says so: they are for asking questions, not for moving the budget.
 
-## Come decide
+## How it decides
 
-| Chi è, al massimo 50 | | Che cosa ha detto, al massimo 55 | |
+| Who they are, 50 at most | | What they said, 55 at most | |
 | --- | --- | --- | --- |
-| Indirizzo aziendale | 10 | Vuole iniziare entro tre mesi | 30 |
-| Ruolo che decide o compra | 20 | Vuole iniziare entro un anno | 5 |
-| Azienda da 25 a 1000 persone | 20 | Partecipa alla decisione | 15 |
-| | | Ha compilato il modulo più volte | 10 |
+| Company email address | 10 | Wants to start within three months | 30 |
+| Role that decides or buys | 20 | Wants to start within a year | 5 |
+| Company with 25 to 1,000 people | 20 | Takes part in the decision | 15 |
+| | | Filled in the form more than once | 10 |
 
-Ne servono 60, quindi nessuna delle due metà basta da sola. Chi chiede un prezzo o una telefonata passa subito. I valori li ho scelti io: un'azienda li corregge guardando chi ha comprato davvero.
+It takes 60, so neither half is enough on its own. Whoever asks for a price or a call goes through at once. I chose the values: a company would correct them by looking at who really bought.
 
-**A chi non scrive:** a chi non ha dato il permesso in HubSpot, a chi risponde STOP, ai clienti, a chi è già seguito e ai suoi colleghi.
+**Who it never writes to:** people who have not given permission in HubSpot, people who answer STOP, customers, and anyone sales is already following, colleagues included.
 
-## Quanto serve l'AI
+## What AI adds
 
-Legge solo il campo libero del modulo. Copia la richiesta e la data, parola per parola: quello che nel messaggio non c'è viene buttato.
+It only reads the free text of the form. It copies the request and the date word for word: anything that is not in the message is thrown away.
 
-| 40 messaggi inventati | Regole da sole | Regole e AI |
+| 40 invented messages | Rules alone | Rules and AI |
 | --- | --- | --- |
-| Chiede un prezzo o una telefonata | 4 su 15 | **14 su 15** |
-| Dice quando vuole iniziare | 0 su 9 | **9 su 9** |
-| Falsi allarmi | 3 su 25 | 3 su 25 |
+| Asks for a price or a call | 4 of 15 | **14 of 15** |
+| Says when they want to start | 0 of 9 | **9 of 9** |
+| False alarms | 3 of 25 | 3 of 25 |
 
-Modello gratuito `qwen3.5:4b`, su un normale PC, 27 dicembre 2026. Alla prima lettura una data era sbagliata per un errore mio nel conto dei mesi: l'ho corretto e ho rifatto il conto sugli stessi messaggi.
+Free model `qwen3.5:4b`, on an ordinary PC, 27 December 2026. On the first run one date was wrong because of my own mistake in counting months: I fixed it and redid the count on the same messages.
 
-## Esiste già?
+## Does it exist already?
 
-In parte. HubSpot fa percorsi simili con i suoi [workflow](https://knowledge.hubspot.com/workflows/create-workflows), dalla versione Professional in su. Per n8n ci sono modelli gratuiti che [danno i punti e mandano un'email](https://n8n.io/workflows/9902). Qui in più la risposta cambia i punti, le email si fermano da sole, ogni passaggio ha un motivo e il conto si fa sui contatti accettati.
+Partly. HubSpot builds similar paths with its [workflows](https://knowledge.hubspot.com/workflows/create-workflows), from the Professional plan up. For n8n there are free templates that [give points and send one email](https://n8n.io/workflows/9902). What is added here: answers change the points, emails stop by themselves, every hand-off has a reason, and the count looks at accepted contacts.
 
 <details>
-<summary><b>Come funziona, dove si ferma e come provarlo</b></summary>
+<summary><b>How it works, where it stops and how to try it</b></summary>
 
 ```mermaid
 flowchart LR
-    M["Modulo di HubSpot"] --> G["Ogni quarto d'ora: chi c'è di nuovo, chi aspetta da troppo"]
-    P["Risposta a un'email"] --> R
-    G --> H["HubSpot: ha dato il permesso? un collega è già seguito?"]
-    H --> A["AI: che cosa chiede, e per quando"]
-    A --> R["Regole: punti, motivo, prossimo passo"]
-    R --> S["Si segna in HubSpot"]
-    S --> E["Email con una domanda"]
-    S --> C["Attività per il commerciale"]
-    L["Lunedì alle 8"] --> K["Conto per campagna"]
+    M["HubSpot form"] --> G["Every 15 minutes: who is new, who has waited too long"]
+    P["Answer to an email"] --> R
+    G --> H["HubSpot: permission given? colleague already followed?"]
+    H --> A["AI: what they ask for, and by when"]
+    A --> R["Rules: points, reason, next step"]
+    R --> S["Written down in HubSpot"]
+    S --> E["Email with one question"]
+    S --> C["Task for sales"]
+    L["Monday at 8"] --> K["Count by campaign"]
 ```
 
-**Perché ci si può fidare**
+**Why you can trust it**
 
-- Prima segna in HubSpot, poi agisce: niente succede due volte. Se l'email non parte rimette tutto com'era e riprova.
-- Se HubSpot non risponde, la risposta di una persona arriva per email al marketing e non va persa.
-- Una risposta con un mittente non confermato ferma le email e avvisa una persona, ma non cambia i punti.
-- La prima campagna di un contatto non si riscrive mai.
+- It writes in HubSpot first, then acts: nothing happens twice. If the email does not leave, it puts everything back and tries again.
+- If HubSpot does not respond, a person's answer reaches marketing by email and is not lost.
+- An answer from an unconfirmed sender stops the emails and alerts a person, but does not change the points.
+- A contact's first campaign is never overwritten.
 
-**Dove si ferma**
+**Where it stops**
 
-- Capisce solo 1, 2, 3 e STOP. Una risposta a parole passa a una persona.
-- Le email partono dalla casella dell'azienda, quindi non vede aperture e clic.
-- Dopo le tre email aspetta 4, 6 e 10 giorni lavorativi, 20 per chi si sta solo informando. Conta le feste italiane, tranne Pasquetta.
-- Legge 200 contatti alla volta e crea 8 campi in HubSpot: il catalogo ne promette 10 agli account gratuiti.
-- Su HubSpot vero ho provato le quattro settimane. I guasti solo su uno finto, e lì l'AI ripete le risposte già registrate.
-- I dodici contatti fanno quello che ho scritto io: dicono se il programma funziona, non quanto rende.
+- It only understands 1, 2, 3 and STOP. An answer in words goes to a person.
+- Emails leave from the company mailbox, so it cannot see opens and clicks.
+- After the three emails it waits 4, 6 and 10 working days, 20 for those only looking around. It counts Italian public holidays, except Easter Monday.
+- It reads 200 contacts at a time and creates 8 fields in HubSpot: the catalogue promises 10 to free accounts.
+- On real HubSpot I tried the four weeks. Failures were only tried on a fake one, where AI repeats answers recorded earlier.
+- The twelve contacts do what I wrote: they show whether the program works, not how much it brings in.
 
-**Provarlo**
+**Try it**
 
 ```bash
-node --test tests/*.test.mjs     # le regole e la pagina, 20 prove
-docker run --rm --network none -v "${PWD}:/repo:ro" --entrypoint node n8nio/n8n:2.48.7 /repo/tests/n8n.mjs   # dentro n8n vero, 13 prove
-node ai/prova.mjs                # rifà il conto sulle risposte dell'AI
+node --test tests/*.test.mjs     # the rules and the page, 20 tests
+docker run --rm --network none -v "${PWD}:/repo:ro" --entrypoint node n8nio/n8n:2.48.7 /repo/tests/n8n.mjs   # inside real n8n, 13 tests
+node ai/prova.mjs                # redoes the count on the AI answers
 ```
 
-La prova dentro n8n usa un finto HubSpot, così la può lanciare chiunque. Fa passare quattro settimane, un giorno alla volta, e controlla che contatti, email e attività siano quelli della pagina. Poi rompe HubSpot, la posta e l'AI, uno alla volta.
+The test inside n8n uses a fake HubSpot, so anyone can run it. It plays four weeks, one day at a time, and checks that contacts, emails and tasks match the page. Then it breaks HubSpot, the mailbox and the AI, one at a time.
 
-Per usarlo: [come collegarlo a HubSpot](hubspot/README.md). Le regole stanno tutte in [`docs/regole.js`](docs/regole.js).
+To use it: [how to connect it to HubSpot](hubspot/README.md) (in Italian). All the rules are in [`docs/regole.js`](docs/regole.js).
 
 </details>
 
-Regole e prove decise da me; il codice l'hanno scritto assistenti AI. Licenza MIT.
+I decided the rules and the tests; AI assistants wrote the code. MIT licence.
